@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Memories gallery page for Sasiru and Menuri." />
-  <meta name="theme-color" content="#10192b" />
+  <meta name="theme-color" content="#fff8f6" />
   <title>Sasiru + Menuri | Memories</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,6 +46,8 @@
       <a href="music.html">Song</a>
       <a href="game.html">Puzzle</a>
       <a href="love-actions.html">Love</a>
+      <a class="nav-profile-link" href="settings.html">Profile · <span id="navProfileName">My Space</span></a>
+      <button id="logoutBtn" class="nav-logout" type="button">Log out</button>
     </nav>
   </header>
 
@@ -53,7 +55,7 @@
     <section class="section">
       <div class="gallery-shell">
         <div class="gallery-copy">
-          <p class="eyebrow">Photo memories</p>
+          <p class="eyebrow">Shared photo memories</p>
           <h2>Moments that already feel timeless</h2>
 
           <div class="button-row view-switch">
@@ -71,38 +73,15 @@
             <button id="prevSlide" class="slide-btn" type="button" aria-label="Previous slide">
               &#10094;
             </button>
-            <img id="slideImage" src="1.jpeg" alt="Slideshow image" />
+            <img id="slideImage" alt="Shared memory" />
             <button id="nextSlide" class="slide-btn" type="button" aria-label="Next slide">
               &#10095;
             </button>
           </div>
 
           <div id="galleryGrid" class="gallery-grid hidden">
-            <figure class="memory-tile">
-              <img src="1.jpeg" alt="Sasiru and Menuri in a close selfie under the sky" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="2.jpeg" alt="A black and white portrait of Sasiru and Menuri smiling at each other" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="3.jpeg" alt="Sasiru and Menuri taking a cheerful outdoor selfie" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="4.jpeg" alt="A soft portrait of Sasiru and Menuri standing close together" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="5.jpeg" alt="Sasiru and Menuri smiling indoors in front of curtains" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="6.jpeg" alt="Sasiru and Menuri making playful faces for the camera" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="7.jpeg" alt="Sasiru and Menuri smiling together in a close portrait" loading="lazy" />
-            </figure>
-            <figure class="memory-tile">
-              <img src="8.jpeg" alt="Sasiru kissing Menuri on the cheek in a playful photo" loading="lazy" />
-            </figure>
           </div>
+          <p class="empty-state gallery-empty hidden">Your shared photos will appear here. Add one from Profile.</p>
         </div>
       </div>
     </section>

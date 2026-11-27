@@ -7,7 +7,7 @@
     name="description"
     content="A private love website for Sasiru and Menuri with memories, birthday wishes, and sweet little surprises."
   />
-  <meta name="theme-color" content="#10192b" />
+  <meta name="theme-color" content="#fff8f6" />
   <title>Sasiru + Menuri | Home</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -49,6 +49,8 @@
       <a href="music.html">Song</a>
       <a href="game.html">Puzzle</a>
       <a href="love-actions.html">Love</a>
+      <a class="nav-profile-link" href="settings.html">Profile · <span id="navProfileName">My Space</span></a>
+      <button id="logoutBtn" class="nav-logout" type="button">Log out</button>
     </nav>
   </header>
 
@@ -56,10 +58,10 @@
     <section class="section hero">
       <div class="hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Private love journal</p>
+          <p class="eyebrow" id="profilePageGreeting">Your private love journal</p>
           <h1>
-            Every memory has its own little space,
-            <span>waiting for you to open it.</span>
+            For the moments that feel like
+            <span>only us.</span>
           </h1>
 
           <p class="hero-text familiar-quote">
@@ -67,6 +69,7 @@
             <br />
             always just one touch away.
           </p>
+          <p id="profileBioSummary" class="small-text hidden"></p>
 
           <div class="hero-actions">
             <a class="btn btn-secondary" href="gallery.html">Open Memories</a>
@@ -77,35 +80,36 @@
 
         <div class="hero-visual">
           <div class="photo-collage">
-            <figure class="photo-card photo-main">
-              <picture>
-                <source media="(max-width: 700px)" srcset="1.jpeg" />
-                <img
-                  src="7.jpeg"
-                  alt="Sasiru and Menuri smiling together under a bright blue sky"
-                  loading="eager"
-                />
-              </picture>
-            </figure>
-
-            <figure class="photo-card photo-small photo-top">
-              <img
-                src="2.jpeg"
-                alt="A black and white close portrait of Sasiru and Menuri"
-                loading="lazy"
-              />
-            </figure>
-
-            <figure class="photo-card photo-small photo-bottom">
-              <img
-                src="5.jpeg"
-                alt="Sasiru and Menuri smiling during an indoor selfie"
-                loading="lazy"
-              />
-            </figure>
+            <div class="photo-collage-placeholder">Your favorite moments will find a home here.</div>
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="section home-birthday-section">
+      <article class="card home-birthday-card">
+        <div>
+          <p class="section-kicker">Your birthday</p>
+          <h2 id="homeBirthdayHeading">A day that's yours</h2>
+          <p id="homeBirthdayLabel" class="small-text">Add your birthday in Profile to start your countdown.</p>
+        </div>
+        <div id="homeBirthdayCount" class="count-grid four-grid hidden" aria-label="Birthday countdown">
+          <div class="count-box"><span id="homeBirthdayDays">0</span><small>Days</small></div>
+          <div class="count-box"><span id="homeBirthdayHours">00</span><small>Hours</small></div>
+          <div class="count-box"><span id="homeBirthdayMinutes">00</span><small>Minutes</small></div>
+          <div class="count-box"><span id="homeBirthdaySeconds">00</span><small>Seconds</small></div>
+        </div>
+        <a class="btn btn-secondary" href="birthday.html">Open my birthday page</a>
+      </article>
+    </section>
+
+    <section class="section featured-memory-section">
+      <div class="section-heading">
+        <p class="eyebrow">Your favorites</p>
+        <h2>Memories you chose to feature</h2>
+      </div>
+      <div id="featuredMemories" class="featured-memory-grid hidden"></div>
+      <p class="small-text featured-memory-empty">Choose favorite photos from your Profile page to feature them here.</p>
     </section>
   </main>
 

@@ -1,13 +1,20 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getDatabase,
   ref,
-  push,
+  get,
   set,
-  onValue,
-  runTransaction,
-  query,
-  limitToLast
+  update,
+  push,
+  remove
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 const firebaseConfig = {
@@ -21,1325 +28,784 @@ const firebaseConfig = {
   measurementId: "G-0CG20H2P01"
 };
 
-const firebaseReady = true;
-const HEART_ICON = "\u2764\uFE0F";
-const SOFT_HEARTS = ["\u2764\uFE0F", "\u2665", "\u2661"];
+const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getDatabase(firebaseApp);
+const loginForm = document.getElementById("loginForm");
+const signupForm = document.getElementById("signupForm");
+const resetPasswordForm = document.getElementById("resetPasswordForm");
+const logoutBtn = document.getElementById("logoutBtn");
+const authModeToggle = document.getElementById("authModeToggle");
+const loginMessage = document.getElementById("loginMessage");
+const signupMessage = document.getElementById("signupMessage");
+const resetPasswordMessage = document.getElementById("resetPasswordMessage");
+const featuredPhotoLimit = 3;
+const maxPhotoFileBytes = 12 * 1024 * 1024;
+const maxPhotoDataChars = 1_250_000;
+const placeholderPhoto = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%232b2442'/%3E%3Cstop offset='1' stop-color='%23784f6a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='600' fill='url(%23g)'/%3E%3Ctext x='400' y='330' text-anchor='middle' font-size='92' fill='%23f6c8bd'%3E%E2%99%A5%3C/text%3E%3C/svg%3E";
 
-/* =========================
-   DATES
-   ========================= */
-const anniversaryDate = new Date("2025-03-01T00:00:00");
-const menuriBirthMonth = 3;
-const menuriBirthDay = 12;
+let context = null;
+let authRequestInProgress = false;
+let legacyLoaded = false;
 
-/* =========================
-   BIRTHDAY WISHES
-   ========================= */
-const birthdayWishes = [
-  {
-    age: 21,
-    unlockDate: "2026-04-12T00:00:00",
-    title: "21st Birthday Wish From Boo Boo",
-    text: `Happy 21st birthday my love. You make my life softer, brighter, and more beautiful every single day. Thank you for being my peace, my happiness, and the most precious part of my world. I love you so much ${HEART_ICON}`
-  },
-  {
-    age: 22,
-    unlockDate: "2027-04-12T00:00:00",
-    title: "22nd Birthday Wish From Boo Boo",
-    text: `Another beautiful year of loving you, cherishing you, and being grateful for you. Happy 22nd birthday my Manika. No matter how many birthdays pass, my heart will still choose you again and again. ${HEART_ICON}`
-  }
-];
-
-/* =========================
-   DOM
-   ========================= */
-const annYears = document.getElementById("ann-years");
-const annMonths = document.getElementById("ann-months");
-const annDays = document.getElementById("ann-days");
-const annHours = document.getElementById("ann-hours");
-const annMinutes = document.getElementById("ann-minutes");
-const annSeconds = document.getElementById("ann-seconds");
-
-const menuriDays = document.getElementById("menuri-days");
-const menuriHours = document.getElementById("menuri-hours");
-const menuriMinutes = document.getElementById("menuri-minutes");
-const menuriSeconds = document.getElementById("menuri-seconds");
-const menuriBirthdayLabel = document.getElementById("menuriBirthdayLabel");
-
-const birthdayLocked = document.getElementById("birthdayLocked");
-const birthdaySurprise = document.getElementById("birthdaySurprise");
-const currentWishTitle = document.getElementById("currentWishTitle");
-const currentWishText = document.getElementById("currentWishText");
-const birthdayArchiveList = document.getElementById("birthdayArchiveList");
-
-const galleryGrid = document.getElementById("galleryGrid");
-const slideshow = document.getElementById("slideshow");
-const gridViewBtn = document.getElementById("gridViewBtn");
-const slideViewBtn = document.getElementById("slideViewBtn");
-const slideImage = document.getElementById("slideImage");
-const prevSlide = document.getElementById("prevSlide");
-const nextSlide = document.getElementById("nextSlide");
-
-const songPlayer = document.getElementById("songPlayer");
-const songSource = document.getElementById("songSource");
-const songTitle = document.getElementById("songTitle");
-const songCounter = document.getElementById("songCounter");
-const prevSongBtn = document.getElementById("prevSongBtn");
-const nextSongBtn = document.getElementById("nextSongBtn");
-
-const puzzleBoard = document.getElementById("puzzle");
-const shuffleBtn = document.getElementById("shuffleBtn");
-const resetBtn = document.getElementById("resetBtn");
-const puzzleMessage = document.getElementById("puzzleMessage");
-const finalMessage = document.getElementById("finalMessage");
-const prevPuzzleBtn = document.getElementById("prevPuzzleBtn");
-const nextPuzzleBtn = document.getElementById("nextPuzzleBtn");
-const puzzlePhotoTitle = document.getElementById("puzzlePhotoTitle");
-const puzzlePreview = document.getElementById("puzzlePreview");
-
-const floatingHearts = document.getElementById("floatingHearts");
-
-const heartBurstBtn = document.getElementById("heartBurstBtn");
-const loveLetterBtn = document.getElementById("loveLetterBtn");
-const loveLetterModal = document.getElementById("loveLetterModal");
-const closeModal = document.getElementById("closeModal");
-
-const actionButtons = document.querySelectorAll(".action-btn");
-const firebaseStatus = document.getElementById("firebaseStatus");
-
-const countWantHug = document.getElementById("count-wantHug");
-const countWantKiss = document.getElementById("count-wantKiss");
-const countWantTo = document.getElementById("count-wantTo");
-const countMissYou = document.getElementById("count-missYou");
-const countLoveYou = document.getElementById("count-loveYou");
-const countKillYou = document.getElementById("count-killYou");
-
-const liveNotification = document.getElementById("liveNotification");
-const notificationTitle = document.getElementById("notificationTitle");
-const notificationText = document.getElementById("notificationText");
-const openHistoryBtn = document.getElementById("openHistoryBtn");
-const historyModal = document.getElementById("historyModal");
-const closeHistoryModal = document.getElementById("closeHistoryModal");
-const historyList = document.getElementById("historyList");
-
-const historyPrevBtn = document.getElementById("historyPrevBtn");
-const historyNextBtn = document.getElementById("historyNextBtn");
-const historyTodayBtn = document.getElementById("historyTodayBtn");
-const historyDateLabel = document.getElementById("historyDateLabel");
-
-const identityModal = document.getElementById("identityModal");
-const chooseSasiru = document.getElementById("chooseSasiru");
-const chooseMenuri = document.getElementById("chooseMenuri");
-
-const menuToggle = document.getElementById("menuToggle");
-const mobileNav = document.getElementById("mobileNav");
-const allSections = document.querySelectorAll(".section");
-
-/* =========================
-   GENERAL
-   ========================= */
-const galleryImages = [
-  "1.jpeg",
-  "2.jpeg",
-  "3.jpeg",
-  "4.jpeg",
-  "5.jpeg",
-  "6.jpeg",
-  "7.jpeg",
-  "8.jpeg"
-];
-
-const puzzleImages = [...galleryImages];
-const songTracks = [
-  { title: "Sanda Renu Athi Raaka", file: "Sanda Renu Athi Raaka.mp3" },
-  { title: "Api Aye Hamuwela", file: "Api Aye Hamuwela.mp3" },
-  { title: "Mata Aye Ona", file: "Mata Aye Ona.mp3" },
-  { title: "Me Hitha Sanasa", file: "Me Hitha Sanasa.mp3" }
-];
-
-const gridSize = 3;
-const totalTiles = gridSize * gridSize;
-
-let currentSlide = 0;
-let currentSongIndex = 0;
-let currentPuzzleImageIndex = 0;
-let slideshowInterval = null;
-let tilesOrder = [];
-let selectedIndex = null;
-let currentUser = localStorage.getItem("coupleSiteUser") || "";
-let lastSeenHistoryId = null;
-let db = null;
-let allHistoryItems = [];
-let selectedHistoryDate = new Date();
-
-let touchStartX = 0;
-let touchEndX = 0;
-
-/* =========================
-   HELPERS
-   ========================= */
-function setText(element, value) {
-  if (element) {
-    element.textContent = value;
-  }
+function setMessage(element, message, isError = false) {
+  if (!element) return;
+  element.textContent = message;
+  element.classList.toggle("form-message-error", isError);
+  element.classList.toggle("form-message-success", !isError && Boolean(message));
 }
 
-function hasElements(...elements) {
-  return elements.every(Boolean);
-}
-
-function pad(num) {
-  return String(num).padStart(2, "0");
-}
-
-function getWrappedIndex(index, arrayLength) {
-  if (!arrayLength) {
-    return 0;
-  }
-
-  if (index < 0) {
-    return arrayLength - 1;
-  }
-
-  if (index >= arrayLength) {
-    return 0;
-  }
-
-  return index;
-}
-
-function startOfDay(date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function sameDay(a, b) {
-  return a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-}
-
-function formatFriendlyTime(ts) {
-  const date = new Date(ts);
-  const now = new Date();
-
-  const startToday = startOfDay(now);
-  const startYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-
-  const timePart = date.toLocaleTimeString("en-LK", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  });
-
-  if (date >= startToday) {
-    return `Today ${timePart}`;
-  }
-
-  if (date >= startYesterday && date < startToday) {
-    return `Yesterday ${timePart}`;
-  }
-
-  return date.toLocaleString("en-LK", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
+function setBusy(form, busy) {
+  if (!form) return;
+  form.querySelectorAll("button, input").forEach((control) => {
+    control.disabled = busy;
   });
 }
 
-function formatOnlyTime(ts) {
-  return new Date(ts).toLocaleTimeString("en-LK", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  });
+function explainAuthError(error) {
+  const code = error?.code || "";
+  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) {
+    return "That email and password did not match. Check them and try again.";
+  }
+  if (code.includes("email-already-in-use")) return "An account already uses that email. Try signing in instead.";
+  if (code.includes("weak-password")) return "Choose a password with at least 6 characters.";
+  if (code.includes("invalid-email")) return "Enter a valid email address.";
+  if (code.includes("network-request-failed")) return "You appear to be offline. Check your connection and try again.";
+  return "That request could not be completed. Check your details and try again.";
 }
 
-function getHistoryDateLabel(date) {
-  const today = startOfDay(new Date());
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+async function getMember(uid) {
+  const memberSnapshot = await get(ref(db, `coupleMembers/${uid}`));
+  if (!memberSnapshot.exists()) return null;
 
-  if (sameDay(date, today)) {
-    return "Today";
-  }
+  const member = memberSnapshot.val();
+  if (!member.partnerUid || !member.profileName) return null;
+  const partnerSnapshot = await get(ref(db, `coupleMembers/${member.partnerUid}`));
+  if (!partnerSnapshot.exists()) return null;
+  const partner = partnerSnapshot.val();
+  if (partner.partnerUid !== uid) return null;
 
-  if (sameDay(date, yesterday)) {
-    return "Yesterday";
-  }
-
-  return date.toLocaleDateString("en-LK", {
-    year: "numeric",
-    month: "long",
-    day: "numeric"
-  });
+  return { member, partner };
 }
 
-function getAgeDifference(fromDate, toDate) {
-  let years = toDate.getFullYear() - fromDate.getFullYear();
-  let months = toDate.getMonth() - fromDate.getMonth();
-  let days = toDate.getDate() - fromDate.getDate();
-  let hours = toDate.getHours() - fromDate.getHours();
-  let minutes = toDate.getMinutes() - fromDate.getMinutes();
-  let seconds = toDate.getSeconds() - fromDate.getSeconds();
-
-  if (seconds < 0) {
-    seconds += 60;
-    minutes--;
-  }
-
-  if (minutes < 0) {
-    minutes += 60;
-    hours--;
-  }
-
-  if (hours < 0) {
-    hours += 24;
-    days--;
-  }
-
-  if (days < 0) {
-    const prevMonth = new Date(toDate.getFullYear(), toDate.getMonth(), 0);
-    days += prevMonth.getDate();
-    months--;
-  }
-
-  if (months < 0) {
-    months += 12;
-    years--;
-  }
-
-  return { years, months, days, hours, minutes, seconds };
-}
-
-function setGalleryButtonState(mode) {
-  if (!hasElements(slideViewBtn, gridViewBtn)) {
-    return;
-  }
-
-  slideViewBtn.classList.toggle("is-active", mode === "slide");
-  gridViewBtn.classList.toggle("is-active", mode === "grid");
-}
-
-function setMenuOpenState(isOpen) {
-  if (!hasElements(menuToggle, mobileNav)) {
-    return;
-  }
-
-  mobileNav.classList.toggle("show", isOpen);
-  menuToggle.classList.toggle("active", isOpen);
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
-  document.body.classList.toggle("nav-open", isOpen);
-}
-
-function closeMobileMenu() {
-  setMenuOpenState(false);
-}
-
-function setupSectionReveal() {
-  if (!allSections.length) {
-    return;
-  }
-
-  if (!("IntersectionObserver" in window)) {
-    allSections.forEach((section) => section.classList.add("is-visible"));
-    return;
-  }
-
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("is-visible");
-      }
-    });
-  }, { threshold: 0.15 });
-
-  allSections.forEach((section) => observer.observe(section));
-}
-
-function updateAnniversaryCounter() {
-  if (!hasElements(annYears, annMonths, annDays, annHours, annMinutes, annSeconds)) {
-    return;
-  }
-
-  const now = new Date();
-  const diff = getAgeDifference(anniversaryDate, now);
-
-  setText(annYears, diff.years);
-  setText(annMonths, diff.months);
-  setText(annDays, diff.days);
-  setText(annHours, pad(diff.hours));
-  setText(annMinutes, pad(diff.minutes));
-  setText(annSeconds, pad(diff.seconds));
-}
-
-function getNextBirthdayTarget(monthIndex, day) {
-  const now = new Date();
-  const thisYearTarget = new Date(now.getFullYear(), monthIndex, day, 0, 0, 0);
-
-  if (now < thisYearTarget) {
-    return thisYearTarget;
-  }
-
-  return new Date(now.getFullYear() + 1, monthIndex, day, 0, 0, 0);
-}
-
-function updateCountdown(targetDate, dayEl, hourEl, minEl, secEl) {
-  const now = new Date();
-  const diff = targetDate - now;
-
-  if (diff <= 0) {
-    setText(dayEl, "0");
-    setText(hourEl, "00");
-    setText(minEl, "00");
-    setText(secEl, "00");
-    return;
-  }
-
-  const totalSeconds = Math.floor(diff / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  setText(dayEl, days);
-  setText(hourEl, pad(hours));
-  setText(minEl, pad(minutes));
-  setText(secEl, pad(seconds));
-}
-
-function updateBirthdayCounter() {
-  if (!hasElements(menuriDays, menuriHours, menuriMinutes, menuriSeconds, menuriBirthdayLabel)) {
-    return;
-  }
-
-  const menuriTarget = getNextBirthdayTarget(menuriBirthMonth, menuriBirthDay);
-
-  updateCountdown(menuriTarget, menuriDays, menuriHours, menuriMinutes, menuriSeconds);
-
-  setText(
-    menuriBirthdayLabel,
-    `Counting down to ${menuriTarget.toLocaleDateString("en-LK", {
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    })} at 12:00 AM`
-  );
-}
-
-function updateCurrentBirthdayWish() {
-  if (!hasElements(birthdayLocked, birthdaySurprise, currentWishTitle, currentWishText)) {
-    return;
-  }
-
-  const now = new Date();
-
-  const unlockedWishes = birthdayWishes
-    .filter((wish) => now >= new Date(wish.unlockDate))
-    .sort((a, b) => new Date(b.unlockDate) - new Date(a.unlockDate));
-
-  if (!unlockedWishes.length) {
-    birthdayLocked.classList.remove("hidden");
-    birthdaySurprise.classList.add("hidden");
-    return;
-  }
-
-  const latestWish = unlockedWishes[0];
-  birthdayLocked.classList.add("hidden");
-  birthdaySurprise.classList.remove("hidden");
-
-  setText(currentWishTitle, latestWish.title);
-  setText(currentWishText, latestWish.text);
-}
-
-function renderBirthdayArchive() {
-  if (!birthdayArchiveList) {
-    return;
-  }
-
-  const now = new Date();
-  birthdayArchiveList.innerHTML = "";
-
-  birthdayWishes
-    .sort((a, b) => new Date(a.unlockDate) - new Date(b.unlockDate))
-    .forEach((wish) => {
-      const unlockDate = new Date(wish.unlockDate);
-      const isUnlocked = now >= unlockDate;
-      const card = document.createElement("div");
-
-      card.className = "archive-card";
-
-      if (isUnlocked) {
-        card.innerHTML = `
-          <h3>${wish.title}</h3>
-          <div class="archive-meta">
-            Unlocked on ${unlockDate.toLocaleDateString("en-LK", {
-              year: "numeric",
-              month: "long",
-              day: "numeric"
-            })} at 12:00 AM
-          </div>
-          <p class="small-text">${wish.text}</p>
-        `;
-      } else {
-        card.innerHTML = `
-          <h3>${wish.title}</h3>
-          <div class="archive-meta">
-            This message will appear at ${unlockDate.toLocaleDateString("en-LK", {
-              year: "numeric",
-              month: "long",
-              day: "numeric"
-            })} midnight
-          </div>
-          <p class="small-text">
-            A special birthday message from Boo Boo will unlock on this day ${HEART_ICON}
-          </p>
-        `;
-      }
-
-      birthdayArchiveList.appendChild(card);
-    });
-}
-
-function createHeartBurst(x, y) {
-  for (let i = 0; i < 18; i++) {
-    const heart = document.createElement("div");
-    heart.className = "burst-heart";
-    heart.textContent = SOFT_HEARTS[Math.floor(Math.random() * SOFT_HEARTS.length)];
-    heart.style.left = `${x}px`;
-    heart.style.top = `${y}px`;
-    heart.style.setProperty("--x", `${(Math.random() - 0.5) * 260}px`);
-    heart.style.setProperty("--y", `${(Math.random() - 0.5) * 260}px`);
-    document.body.appendChild(heart);
-
-    setTimeout(() => heart.remove(), 1000);
-  }
-}
-
-function spawnFloatingHeart() {
-  if (!floatingHearts) {
-    return;
-  }
-
-  const heart = document.createElement("div");
-  heart.className = "heart";
-  heart.textContent = SOFT_HEARTS[Math.floor(Math.random() * SOFT_HEARTS.length)];
-  heart.style.left = `${Math.random() * 100}vw`;
-  heart.style.animationDuration = `${6 + Math.random() * 5}s`;
-  heart.style.fontSize = `${16 + Math.random() * 16}px`;
-  floatingHearts.appendChild(heart);
-
-  setTimeout(() => heart.remove(), 12000);
-}
-
-/* =========================
-   IDENTITY
-   ========================= */
-function openIdentityModal() {
-  if (!identityModal) {
-    return;
-  }
-
-  identityModal.classList.remove("hidden");
-  identityModal.setAttribute("aria-hidden", "false");
-}
-
-function closeIdentityModal() {
-  if (!identityModal) {
-    return;
-  }
-
-  identityModal.classList.add("hidden");
-  identityModal.setAttribute("aria-hidden", "true");
-}
-
-function setCurrentUser(name) {
-  currentUser = name;
-  localStorage.setItem("coupleSiteUser", name);
-  closeIdentityModal();
-}
-
-function ensureIdentity() {
-  if (!currentUser) {
-    openIdentityModal();
-  }
-}
-
-/* =========================
-   GALLERY
-   ========================= */
-function showSlide(index) {
-  if (!slideImage) {
-    return;
-  }
-
-  currentSlide = getWrappedIndex(index, galleryImages.length);
-
-  slideImage.src = galleryImages[currentSlide];
-  slideImage.alt = `Memory ${currentSlide + 1}`;
-}
-
-function startSlideshowAutoPlay() {
-  if (!slideshow) {
-    return;
-  }
-
-  stopSlideshowAutoPlay();
-  slideshowInterval = setInterval(() => {
-    if (!slideshow.classList.contains("hidden")) {
-      showSlide(currentSlide + 1);
+async function routeSignedInUser(user, messageElement = loginMessage) {
+  try {
+    const pair = await getMember(user.uid);
+    if (!pair) {
+      await signOut(auth);
+      setMessage(messageElement, "This account is not linked to the two profiles yet. Finish the setup steps in README.md.", true);
+      return false;
     }
-  }, 3200);
-}
-
-function stopSlideshowAutoPlay() {
-  if (slideshowInterval) {
-    clearInterval(slideshowInterval);
-    slideshowInterval = null;
+    window.location.replace("index.html");
+    return true;
+  } catch (error) {
+    console.error("Could not check profile access", error);
+    setMessage(messageElement, "Could not check your account. Try again when your connection is stable.", true);
+    return false;
   }
 }
 
-function enableGridView() {
-  if (!hasElements(galleryGrid, slideshow)) {
-    return;
+function setupLoginPage() {
+  const reason = new URLSearchParams(window.location.search).get("reason");
+  if (reason === "not-linked") {
+    setMessage(loginMessage, "This account is not linked to either profile yet. Finish the account setup in README.md.", true);
   }
 
-  galleryGrid.classList.remove("hidden");
-  slideshow.classList.add("hidden");
-  setGalleryButtonState("grid");
-  stopSlideshowAutoPlay();
-}
+  authModeToggle?.addEventListener("click", () => {
+    const showSignup = signupForm?.classList.contains("hidden");
+    loginForm?.classList.toggle("hidden", showSignup);
+    signupForm?.classList.toggle("hidden", !showSignup);
+    authModeToggle.textContent = showSignup ? "Already have an account? Sign in" : "New here? Create your account";
+    setMessage(loginMessage, "");
+    setMessage(signupMessage, "");
+  });
 
-function enableSlideView() {
-  if (!hasElements(galleryGrid, slideshow)) {
-    return;
-  }
+  loginForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (authRequestInProgress) return;
+    const email = document.getElementById("loginEmail")?.value.trim();
+    const password = document.getElementById("loginPassword")?.value;
+    authRequestInProgress = true;
+    setBusy(loginForm, true);
+    setMessage(loginMessage, "Signing in…");
 
-  galleryGrid.classList.add("hidden");
-  slideshow.classList.remove("hidden");
-  setGalleryButtonState("slide");
-  showSlide(currentSlide);
-  startSlideshowAutoPlay();
-}
-
-function handleSwipe() {
-  const swipeDistance = touchEndX - touchStartX;
-
-  if (Math.abs(swipeDistance) < 50) {
-    return;
-  }
-
-  if (swipeDistance < 0) {
-    showSlide(currentSlide + 1);
-  } else {
-    showSlide(currentSlide - 1);
-  }
-}
-
-/* =========================
-   SONG PLAYER
-   ========================= */
-function showSong(index) {
-  if (!hasElements(songPlayer, songTitle, songCounter)) {
-    return;
-  }
-
-  currentSongIndex = getWrappedIndex(index, songTracks.length);
-
-  const track = songTracks[currentSongIndex];
-  const wasPlaying = !songPlayer.paused;
-
-  if (songSource) {
-    songSource.src = encodeURI(track.file);
-    songPlayer.load();
-  } else {
-    songPlayer.src = encodeURI(track.file);
-  }
-
-  setText(songTitle, track.title);
-  setText(songCounter, `Song ${currentSongIndex + 1} of ${songTracks.length}`);
-
-  if (wasPlaying) {
-    songPlayer.play().catch(() => {});
-  }
-}
-
-/* =========================
-   HISTORY BY DATE
-   ========================= */
-function renderHistoryDateLabel() {
-  if (!historyDateLabel) {
-    return;
-  }
-
-  setText(historyDateLabel, getHistoryDateLabel(startOfDay(selectedHistoryDate)));
-}
-
-function renderHistoryForSelectedDate() {
-  if (!historyList) {
-    return;
-  }
-
-  renderHistoryDateLabel();
-
-  if (!allHistoryItems.length) {
-    historyList.innerHTML = `<div class="history-empty">No love actions yet.</div>`;
-  } else {
-    const selectedDay = startOfDay(selectedHistoryDate);
-
-    const filtered = allHistoryItems
-      .filter((item) => sameDay(new Date(item.timestamp), selectedDay))
-      .sort((a, b) => b.timestamp - a.timestamp);
-
-    if (!filtered.length) {
-      historyList.innerHTML = `<div class="history-empty">No love actions on this day.</div>`;
-    } else {
-      historyList.innerHTML = "";
-
-      filtered.forEach((item) => {
-        const div = document.createElement("div");
-        div.className = "history-item";
-        div.innerHTML = `
-          <div class="history-title">${item.from} ${getHistoryLabel(item.action)}</div>
-          <div class="history-time">${formatOnlyTime(item.timestamp)}</div>
-        `;
-        historyList.appendChild(div);
-      });
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      await routeSignedInUser(credential.user);
+    } catch (error) {
+      setMessage(loginMessage, explainAuthError(error), true);
+    } finally {
+      authRequestInProgress = false;
+      setBusy(loginForm, false);
     }
-  }
+  });
 
-  if (historyNextBtn) {
-    const today = startOfDay(new Date());
-    const selectedDay = startOfDay(selectedHistoryDate);
-    historyNextBtn.disabled = selectedDay >= today;
-    historyNextBtn.style.opacity = historyNextBtn.disabled ? "0.5" : "1";
-    historyNextBtn.style.cursor = historyNextBtn.disabled ? "not-allowed" : "pointer";
-  }
-}
+  signupForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (authRequestInProgress) return;
+    const email = document.getElementById("signupEmail")?.value.trim();
+    const password = document.getElementById("signupPassword")?.value;
+    authRequestInProgress = true;
+    setBusy(signupForm, true);
+    setMessage(signupMessage, "Creating your account…");
 
-function goToPreviousHistoryDate() {
-  if (!historyList) {
-    return;
-  }
-
-  selectedHistoryDate = new Date(
-    selectedHistoryDate.getFullYear(),
-    selectedHistoryDate.getMonth(),
-    selectedHistoryDate.getDate() - 1
-  );
-  renderHistoryForSelectedDate();
-}
-
-function goToNextHistoryDate() {
-  if (!historyList) {
-    return;
-  }
-
-  const today = startOfDay(new Date());
-  const nextDate = new Date(
-    selectedHistoryDate.getFullYear(),
-    selectedHistoryDate.getMonth(),
-    selectedHistoryDate.getDate() + 1
-  );
-
-  if (nextDate <= today) {
-    selectedHistoryDate = nextDate;
-    renderHistoryForSelectedDate();
-  }
-}
-
-function goToTodayHistory() {
-  if (!historyList) {
-    return;
-  }
-
-  selectedHistoryDate = startOfDay(new Date());
-  renderHistoryForSelectedDate();
-}
-
-function openHistoryModalPanel() {
-  if (!historyModal) {
-    return;
-  }
-
-  closeMobileMenu();
-  document.body.classList.add("history-modal-open");
-  historyModal.classList.remove("hidden");
-  historyModal.setAttribute("aria-hidden", "false");
-  renderHistoryForSelectedDate();
-}
-
-function closeHistoryModalPanel() {
-  if (!historyModal) {
-    return;
-  }
-
-  document.body.classList.remove("history-modal-open");
-  historyModal.classList.add("hidden");
-  historyModal.setAttribute("aria-hidden", "true");
-}
-
-/* =========================
-   PUZZLE
-   ========================= */
-function updatePuzzlePhotoMeta() {
-  setText(puzzlePhotoTitle, `Puzzle Photo ${currentPuzzleImageIndex + 1}`);
-
-  if (puzzlePreview) {
-    puzzlePreview.src = puzzleImages[currentPuzzleImageIndex];
-    puzzlePreview.alt = `Puzzle photo ${currentPuzzleImageIndex + 1}`;
-  }
-}
-
-function createSolvedOrder() {
-  return Array.from({ length: totalTiles }, (_, index) => index);
-}
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-
-  return copy;
-}
-
-function renderPuzzle() {
-  if (!puzzleBoard) {
-    return;
-  }
-
-  puzzleBoard.innerHTML = "";
-
-  tilesOrder.forEach((pieceIndex, boardIndex) => {
-    const tile = document.createElement("div");
-    const row = Math.floor(pieceIndex / gridSize);
-    const col = pieceIndex % gridSize;
-
-    tile.className = "tile";
-    tile.dataset.boardIndex = boardIndex;
-    tile.dataset.pieceIndex = pieceIndex;
-    tile.setAttribute("role", "button");
-    tile.setAttribute("tabindex", "0");
-    tile.setAttribute("aria-label", `Puzzle piece ${boardIndex + 1}`);
-    tile.style.backgroundImage = `url("${puzzleImages[currentPuzzleImageIndex]}")`;
-    tile.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
-
-    if (selectedIndex === boardIndex) {
-      tile.classList.add("selected");
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+      await signOut(auth);
+      setMessage(signupMessage, "Account created. Once both accounts exist, link them using the setup steps in README.md.");
+      signupForm.reset();
+    } catch (error) {
+      setMessage(signupMessage, explainAuthError(error), true);
+    } finally {
+      authRequestInProgress = false;
+      setBusy(signupForm, false);
     }
-
-    tile.addEventListener("click", () => handleTileClick(boardIndex));
-    tile.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        handleTileClick(boardIndex);
-      }
-    });
-
-    puzzleBoard.appendChild(tile);
-  });
-}
-
-function handleTileClick(index) {
-  if (!puzzleBoard) {
-    return;
-  }
-
-  if (selectedIndex === null) {
-    selectedIndex = index;
-    renderPuzzle();
-    return;
-  }
-
-  if (selectedIndex === index) {
-    selectedIndex = null;
-    renderPuzzle();
-    return;
-  }
-
-  [tilesOrder[selectedIndex], tilesOrder[index]] = [tilesOrder[index], tilesOrder[selectedIndex]];
-  selectedIndex = null;
-  renderPuzzle();
-  checkPuzzleSolved();
-}
-
-function checkPuzzleSolved() {
-  if (!hasElements(puzzleMessage, finalMessage)) {
-    return;
-  }
-
-  const solved = tilesOrder.every((value, index) => value === index);
-
-  if (solved) {
-    setText(puzzleMessage, "Puzzle completed successfully.");
-    finalMessage.classList.remove("hidden");
-    createHeartBurst(window.innerWidth / 2, window.innerHeight / 2);
-  } else {
-    finalMessage.classList.add("hidden");
-    setText(puzzleMessage, "Complete the photo puzzle to unlock the sweet message.");
-  }
-}
-
-function initPuzzleSolved() {
-  if (!puzzleBoard) {
-    return;
-  }
-
-  tilesOrder = createSolvedOrder();
-  selectedIndex = null;
-
-  if (finalMessage) {
-    finalMessage.classList.add("hidden");
-  }
-
-  setText(puzzleMessage, "Complete the photo puzzle to unlock the sweet message.");
-  renderPuzzle();
-}
-
-function initPuzzleShuffled() {
-  if (!puzzleBoard) {
-    return;
-  }
-
-  const solved = createSolvedOrder();
-  let shuffled = shuffleArray(solved);
-
-  while (shuffled.every((value, index) => value === index)) {
-    shuffled = shuffleArray(solved);
-  }
-
-  tilesOrder = shuffled;
-  selectedIndex = null;
-
-  if (finalMessage) {
-    finalMessage.classList.add("hidden");
-  }
-
-  setText(puzzleMessage, "Complete the photo puzzle to unlock the sweet message.");
-  renderPuzzle();
-}
-
-function showPuzzlePhoto(index) {
-  if (!puzzleBoard) {
-    return;
-  }
-
-  currentPuzzleImageIndex = getWrappedIndex(index, puzzleImages.length);
-  updatePuzzlePhotoMeta();
-  initPuzzleShuffled();
-}
-
-/* =========================
-   MODAL
-   ========================= */
-function openLoveLetter() {
-  if (!loveLetterModal) {
-    return;
-  }
-
-  loveLetterModal.classList.remove("hidden");
-  loveLetterModal.setAttribute("aria-hidden", "false");
-  stopSlideshowAutoPlay();
-}
-
-function closeLoveLetter() {
-  if (!loveLetterModal) {
-    return;
-  }
-
-  loveLetterModal.classList.add("hidden");
-  loveLetterModal.setAttribute("aria-hidden", "true");
-
-  if (slideshow && !slideshow.classList.contains("hidden")) {
-    startSlideshowAutoPlay();
-  }
-}
-
-/* =========================
-   FIREBASE
-   ========================= */
-function getActionLabel(action) {
-  const map = {
-    wantHug: `wants a hug ${HEART_ICON}`,
-    wantKiss: "wants a kiss",
-    wantTo: "wants to cuddle",
-    missYou: "misses you",
-    loveYou: `loves you ${HEART_ICON}`,
-    killYou: "wants to kill"
-  };
-
-  return map[action] || action;
-}
-
-function getHistoryLabel(action) {
-  const map = {
-    wantHug: "wanted a hug",
-    wantKiss: "wanted a kiss",
-    wantTo: "wanted to cuddle",
-    missYou: "missed you",
-    loveYou: "said love you",
-    killYou: "wanted to kill"
-  };
-
-  return map[action] || action;
-}
-
-function showLiveNotification(title, text) {
-  if (!hasElements(liveNotification, notificationTitle, notificationText)) {
-    return;
-  }
-
-  setText(notificationTitle, title);
-  setText(notificationText, text);
-  liveNotification.classList.remove("hidden");
-
-  setTimeout(() => {
-    liveNotification.classList.add("hidden");
-  }, 3500);
-}
-
-function renderCounts(counts) {
-  setText(countWantHug, counts.wantHug || 0);
-  setText(countWantKiss, counts.wantKiss || 0);
-  setText(countWantTo, counts.wantTo || 0);
-  setText(countMissYou, counts.missYou || 0);
-  setText(countLoveYou, counts.loveYou || 0);
-  setText(countKillYou, counts.killYou || 0);
-}
-
-async function sendLoveAction(action) {
-  if (!firebaseReady || !db) {
-    alert("Firebase is not configured yet. Add your Firebase config first.");
-    return;
-  }
-
-  if (!currentUser) {
-    openIdentityModal();
-    return;
-  }
-
-  const historyRef = push(ref(db, "loveHistory"));
-  const payload = {
-    action,
-    from: currentUser,
-    timestamp: Date.now()
-  };
-
-  await set(historyRef, payload);
-
-  await runTransaction(ref(db, `loveCounts/${action}`), (currentValue) => {
-    return (currentValue || 0) + 1;
-  });
-}
-
-function setupFirebase() {
-  const needsFirebase = Boolean(
-    actionButtons.length ||
-    firebaseStatus ||
-    historyList ||
-    liveNotification ||
-    countWantHug ||
-    countWantKiss ||
-    countWantTo ||
-    countMissYou ||
-    countLoveYou ||
-    countKillYou
-  );
-
-  if (!needsFirebase) {
-    return;
-  }
-
-  if (!firebaseReady) {
-    setText(firebaseStatus, "Firebase status: add your real config in script.js");
-    renderCounts({
-      wantHug: 0,
-      wantKiss: 0,
-      wantTo: 0,
-      missYou: 0,
-      loveYou: 0,
-      killYou: 0
-    });
-    return;
-  }
-
-  const app = initializeApp(firebaseConfig);
-  db = getDatabase(app);
-
-  setText(firebaseStatus, "Firebase status: connected");
-
-  onValue(ref(db, "loveCounts"), (snapshot) => {
-    const counts = snapshot.val() || {};
-    renderCounts(counts);
   });
 
-  onValue(query(ref(db, "loveHistory"), limitToLast(100)), (snapshot) => {
-    const data = snapshot.val() || {};
-    allHistoryItems = Object.entries(data).map(([id, value]) => ({ id, ...value }));
-
-    renderHistoryForSelectedDate();
-
-    const sorted = [...allHistoryItems].sort((a, b) => b.timestamp - a.timestamp);
-    if (!sorted.length) {
+  document.getElementById("forgotPasswordBtn")?.addEventListener("click", async () => {
+    const email = document.getElementById("loginEmail")?.value.trim();
+    if (!email) {
+      setMessage(loginMessage, "Enter your email address first, then choose Forgot password?", true);
+      document.getElementById("loginEmail")?.focus();
       return;
     }
 
-    const newest = sorted[0];
-
-    if (lastSeenHistoryId === null) {
-      lastSeenHistoryId = newest.id;
-      return;
+    const continueUrl = new URL("index.html", window.location.href).href;
+    try {
+      await sendPasswordResetEmail(auth, email, { url: continueUrl });
+      setMessage(loginMessage, "Password reset email sent. Open the link in your inbox and follow the reset steps.");
+    } catch (error) {
+      console.error("Could not send password reset email", error);
+      setMessage(loginMessage, "Could not send the reset email. Check the address and try again.", true);
     }
+  });
 
-    if (newest.id !== lastSeenHistoryId) {
-      lastSeenHistoryId = newest.id;
-
-      if (newest.from !== currentUser && currentUser) {
-        showLiveNotification(
-          `${newest.from} ${getActionLabel(newest.action)}`,
-          formatFriendlyTime(newest.timestamp)
-        );
-      }
-    }
+  onAuthStateChanged(auth, async (user) => {
+    if (user && !authRequestInProgress) await routeSignedInUser(user);
   });
 }
 
-/* =========================
-   EVENTS
-   ========================= */
-function setupEventListeners() {
-  if (gridViewBtn) {
-    gridViewBtn.addEventListener("click", enableGridView);
+function asList(value) {
+  return value && typeof value === "object" ? Object.entries(value).map(([key, item]) => ({ id: key, ...item })) : [];
+}
+
+function normalizeMessages(value) {
+  return asList(value)
+    .filter((item) => item && item.body && item.unlockDate)
+    .map((item) => ({ ...item, text: item.body, title: item.title || "A birthday message for you" }))
+    .sort((a, b) => String(a.unlockDate).localeCompare(String(b.unlockDate)));
+}
+
+async function readProfile(uid, displayName, createIfMissing = true) {
+  const profileRef = ref(db, `coupleProfiles/${uid}`);
+  const snapshot = await get(profileRef);
+  if (snapshot.exists()) return { ...snapshot.val(), displayName: snapshot.val().displayName || displayName };
+
+  const emptyProfile = { displayName, birthday: "", bio: "", featuredPhotoIds: [], updatedAt: Date.now() };
+  if (!createIfMissing) return emptyProfile;
+  await set(profileRef, emptyProfile);
+  return emptyProfile;
+}
+
+function normalizeIdList(value) {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  if (value && typeof value === "object") return Object.values(value).filter(Boolean);
+  return [];
+}
+
+async function loadContext(user) {
+  const pair = await getMember(user.uid);
+  if (!pair) return null;
+
+  const { member, partner } = pair;
+  const needsIncomingMessages = Boolean(document.getElementById("menuri-days") || document.getElementById("birthdayArchiveList"));
+  const needsOutgoingMessages = Boolean(document.getElementById("birthdayMessageForm"));
+  const needsPartnerProfile = needsOutgoingMessages;
+  const needsMemories = Boolean(
+    document.getElementById("galleryGrid") ||
+    document.getElementById("photoManagerGrid") ||
+    document.getElementById("featuredMemories") ||
+    document.getElementById("puzzle")
+  );
+  const [profile, partnerProfile, incomingMessagesSnapshot, outgoingMessagesSnapshot, memoriesSnapshot] = await Promise.all([
+    readProfile(user.uid, member.profileName),
+    needsPartnerProfile
+      ? readProfile(member.partnerUid, partner.profileName, false)
+      : Promise.resolve({ displayName: partner.profileName, birthday: "", bio: "", featuredPhotoIds: [] }),
+    needsIncomingMessages ? get(ref(db, `birthdayMessages/${member.partnerUid}/${user.uid}`)) : Promise.resolve(null),
+    needsOutgoingMessages ? get(ref(db, `birthdayMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
+    needsMemories ? get(ref(db, "memories")) : Promise.resolve(null)
+  ]);
+
+  const memories = asList(memoriesSnapshot?.val()).filter((item) => item.thumbnailData);
+  profile.featuredPhotoIds = normalizeIdList(profile.featuredPhotoIds);
+  partnerProfile.featuredPhotoIds = normalizeIdList(partnerProfile.featuredPhotoIds);
+  context = {
+    user,
+    member,
+    partner,
+    profile,
+    partnerProfile,
+    incomingMessages: normalizeMessages(incomingMessagesSnapshot?.val()),
+    outgoingMessages: normalizeMessages(outgoingMessagesSnapshot?.val()),
+    memories
+  };
+
+  localStorage.setItem("coupleSiteUser", member.profileName);
+  window.coupleProfile = profile;
+  window.couplePartnerProfile = partnerProfile;
+  window.coupleBirthdayMessages = context.incomingMessages;
+  window.coupleGalleryImages = memories.map((item) => item.thumbnailData);
+  document.querySelectorAll("#navProfileName").forEach((element) => {
+    element.textContent = profile.displayName || member.profileName;
+  });
+  document.querySelectorAll("#profilePageGreeting").forEach((element) => {
+    if (element.matches("h1")) element.textContent = `${profile.displayName || member.profileName}'s space`;
+    else element.textContent = `${profile.displayName || member.profileName}'s private love journal`;
+  });
+  const profileBioSummary = document.getElementById("profileBioSummary");
+  if (profileBioSummary) {
+    profileBioSummary.textContent = profile.bio || "";
+    profileBioSummary.classList.toggle("hidden", !profile.bio);
+  }
+  return context;
+}
+
+function dateForNextBirthday(birthday) {
+  if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return "";
+  const [, month, day] = birthday.split("-").map(Number);
+  const today = new Date();
+  let year = today.getFullYear();
+  let candidate = new Date(year, month - 1, day);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (candidate < start) candidate = new Date(++year, month - 1, day);
+  return `${candidate.getFullYear()}-${String(candidate.getMonth() + 1).padStart(2, "0")}-${String(candidate.getDate()).padStart(2, "0")}`;
+}
+
+function updateHomeBirthdayCountdown() {
+  const countGrid = document.getElementById("homeBirthdayCount");
+  const label = document.getElementById("homeBirthdayLabel");
+  const birthday = context?.profile?.birthday;
+  if (!countGrid || !label) return;
+  if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
+    countGrid.classList.add("hidden");
+    label.textContent = "Add your birthday in Profile to start your countdown.";
+    return;
   }
 
-  if (slideViewBtn) {
-    slideViewBtn.addEventListener("click", enableSlideView);
+  const [, month, day] = birthday.split("-").map(Number);
+  const now = new Date();
+  let target = new Date(now.getFullYear(), month - 1, day);
+  if (target <= now) target = new Date(now.getFullYear() + 1, month - 1, day);
+  const remaining = Math.max(0, target.getTime() - now.getTime());
+  const totalSeconds = Math.floor(remaining / 1000);
+  document.getElementById("homeBirthdayDays").textContent = Math.floor(totalSeconds / 86400);
+  document.getElementById("homeBirthdayHours").textContent = String(Math.floor((totalSeconds % 86400) / 3600)).padStart(2, "0");
+  document.getElementById("homeBirthdayMinutes").textContent = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+  document.getElementById("homeBirthdaySeconds").textContent = String(totalSeconds % 60).padStart(2, "0");
+  countGrid.classList.remove("hidden");
+  label.textContent = `Counting down to ${target.toLocaleDateString("en-LK", { year: "numeric", month: "long", day: "numeric" })}.`;
+}
+
+function makePhotoCard(memory, options = {}) {
+  const card = document.createElement(options.featured ? "figure" : "article");
+  card.className = options.featured ? "featured-memory-card" : "photo-manager-card";
+
+  const image = document.createElement("img");
+  image.src = memory.thumbnailData;
+  image.alt = memory.title ? `Memory: ${memory.title}` : "Shared couple memory";
+  image.loading = "lazy";
+  image.classList.add("memory-open-trigger");
+  image.addEventListener("click", () => openMemory(memory));
+  card.appendChild(image);
+
+  const title = document.createElement(options.featured ? "figcaption" : "h4");
+  title.textContent = memory.title || "A favorite moment";
+  card.appendChild(title);
+
+  if (options.manager) {
+    const actions = document.createElement("div");
+    actions.className = "photo-manager-actions";
+
+    const isFeatured = (context.profile.featuredPhotoIds || []).includes(memory.id);
+    const featureButton = document.createElement("button");
+    featureButton.type = "button";
+    featureButton.className = "btn btn-secondary btn-small";
+    featureButton.textContent = isFeatured ? "Remove from home" : "Feature on my home";
+    featureButton.addEventListener("click", () => toggleFeaturedPhoto(memory.id));
+    actions.appendChild(featureButton);
+
+    if (memory.ownerUid === context.user.uid) {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "btn btn-secondary btn-small";
+      editButton.textContent = "Edit caption";
+      editButton.addEventListener("click", () => editMemoryCaption(memory));
+      actions.appendChild(editButton);
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "btn btn-danger btn-small";
+      deleteButton.textContent = "Remove photo";
+      deleteButton.addEventListener("click", () => deleteMemory(memory.id));
+      actions.appendChild(deleteButton);
+    }
+    card.appendChild(actions);
   }
 
-  if (prevSlide) {
-    prevSlide.addEventListener("click", () => showSlide(currentSlide - 1));
-  }
+  return card;
+}
 
-  if (nextSlide) {
-    nextSlide.addEventListener("click", () => showSlide(currentSlide + 1));
-  }
-
+function renderGallery() {
+  const galleryGrid = document.getElementById("galleryGrid");
+  const galleryEmpty = document.querySelector(".gallery-empty");
+  const slideImage = document.getElementById("slideImage");
   if (slideImage) {
-    slideImage.addEventListener("touchstart", (event) => {
-      touchStartX = event.changedTouches[0].screenX;
-    }, { passive: true });
-
-    slideImage.addEventListener("touchend", (event) => {
-      touchEndX = event.changedTouches[0].screenX;
-      handleSwipe();
-    }, { passive: true });
-  }
-
-  if (prevSongBtn) {
-    prevSongBtn.addEventListener("click", () => showSong(currentSongIndex - 1));
-  }
-
-  if (nextSongBtn) {
-    nextSongBtn.addEventListener("click", () => showSong(currentSongIndex + 1));
-  }
-
-  if (prevPuzzleBtn) {
-    prevPuzzleBtn.addEventListener("click", () => showPuzzlePhoto(currentPuzzleImageIndex - 1));
-  }
-
-  if (nextPuzzleBtn) {
-    nextPuzzleBtn.addEventListener("click", () => showPuzzlePhoto(currentPuzzleImageIndex + 1));
-  }
-
-  if (shuffleBtn) {
-    shuffleBtn.addEventListener("click", initPuzzleShuffled);
-  }
-
-  if (resetBtn) {
-    resetBtn.addEventListener("click", initPuzzleSolved);
-  }
-
-  if (heartBurstBtn) {
-    heartBurstBtn.addEventListener("click", (event) => {
-      const rect = event.target.getBoundingClientRect();
-      createHeartBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    });
-  }
-
-  if (loveLetterBtn) {
-    loveLetterBtn.addEventListener("click", openLoveLetter);
-  }
-
-  if (closeModal) {
-    closeModal.addEventListener("click", closeLoveLetter);
-  }
-
-  if (loveLetterModal) {
-    loveLetterModal.addEventListener("click", (event) => {
-      if (event.target === loveLetterModal) {
-        closeLoveLetter();
-      }
-    });
-  }
-
-  if (openHistoryBtn) {
-    openHistoryBtn.addEventListener("click", openHistoryModalPanel);
-  }
-
-  if (closeHistoryModal) {
-    closeHistoryModal.addEventListener("click", closeHistoryModalPanel);
-  }
-
-  if (historyModal) {
-    historyModal.addEventListener("click", (event) => {
-      if (event.target === historyModal) {
-        closeHistoryModalPanel();
-      }
-    });
-  }
-
-  if (chooseSasiru) {
-    chooseSasiru.addEventListener("click", () => setCurrentUser("Sasiru"));
-  }
-
-  if (chooseMenuri) {
-    chooseMenuri.addEventListener("click", () => setCurrentUser("Menuri"));
-  }
-
-  if (historyPrevBtn) {
-    historyPrevBtn.addEventListener("click", goToPreviousHistoryDate);
-  }
-
-  if (historyNextBtn) {
-    historyNextBtn.addEventListener("click", goToNextHistoryDate);
-  }
-
-  if (historyTodayBtn) {
-    historyTodayBtn.addEventListener("click", goToTodayHistory);
-  }
-
-  if (hasElements(menuToggle, mobileNav)) {
-    menuToggle.addEventListener("click", () => {
-      setMenuOpenState(!mobileNav.classList.contains("show"));
-    });
-
-    mobileNav.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", () => {
-        closeMobileMenu();
+    slideImage.src = context.memories[0]?.thumbnailData || placeholderPhoto;
+    slideImage.classList.add("memory-open-trigger");
+    if (!slideImage.dataset.memoryPreviewBound) {
+      slideImage.dataset.memoryPreviewBound = "true";
+      slideImage.addEventListener("click", () => {
+        const memory = context.memories.find((item) => item.thumbnailData === slideImage.src);
+        if (memory) openMemory(memory);
       });
-    });
-
-    document.addEventListener("click", (event) => {
-      if (!mobileNav.classList.contains("show")) {
-        return;
-      }
-
-      const target = event.target;
-
-      if (!(target instanceof Node)) {
-        return;
-      }
-
-      if (menuToggle.contains(target) || mobileNav.contains(target)) {
-        return;
-      }
-
-      closeMobileMenu();
+    }
+  }
+  if (galleryGrid) {
+    galleryGrid.innerHTML = "";
+    context.memories.forEach((memory) => {
+      const tile = document.createElement("figure");
+      tile.className = "memory-tile";
+      const image = document.createElement("img");
+      image.src = memory.thumbnailData;
+      image.alt = memory.title ? `Memory: ${memory.title}` : "Shared couple memory";
+      image.loading = "lazy";
+      image.classList.add("memory-open-trigger");
+      image.addEventListener("click", () => openMemory(memory));
+      tile.appendChild(image);
+      galleryGrid.appendChild(tile);
     });
   }
+  if (galleryEmpty) galleryEmpty.classList.toggle("hidden", context.memories.length > 0);
+}
 
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 1024) {
-      closeMobileMenu();
+function renderHomeFeatured() {
+  const container = document.getElementById("featuredMemories");
+  const empty = document.querySelector(".featured-memory-empty");
+  const selectedIds = context.profile.featuredPhotoIds || [];
+  const selected = selectedIds.map((id) => context.memories.find((memory) => memory.id === id)).filter(Boolean).slice(0, featuredPhotoLimit);
+  if (container) {
+    container.innerHTML = "";
+    selected.forEach((memory) => container.appendChild(makePhotoCard(memory, { featured: true })));
+    container.classList.toggle("hidden", selected.length === 0);
+  }
+  if (empty) empty.classList.toggle("hidden", selected.length > 0);
+
+  const collage = document.querySelector(".photo-collage");
+  if (collage) {
+    collage.innerHTML = "";
+    if (!selected.length) {
+      const placeholder = document.createElement("div");
+      placeholder.className = "photo-collage-placeholder";
+      placeholder.textContent = "Your favorite moments will find a home here.";
+      collage.appendChild(placeholder);
+    } else {
+      selected.slice(0, 3).forEach((memory, index) => {
+        const figure = document.createElement("figure");
+        figure.className = index === 0 ? "photo-card photo-main" : `photo-card photo-small photo-${index === 1 ? "top" : "bottom"}`;
+        const image = document.createElement("img");
+        image.src = memory.thumbnailData;
+        image.alt = memory.title ? `Featured memory: ${memory.title}` : "Featured shared memory";
+        image.classList.add("memory-open-trigger");
+        image.addEventListener("click", () => openMemory(memory));
+        figure.appendChild(image);
+        collage.appendChild(figure);
+      });
     }
-  });
+  }
+}
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      closeLoveLetter();
-      closeHistoryModalPanel();
-      closeMobileMenu();
+function ensureMemoryLightbox() {
+  let modal = document.getElementById("memoryLightbox");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "memoryLightbox";
+  modal.className = "modal hidden";
+  modal.setAttribute("aria-hidden", "true");
+  modal.innerHTML = `
+    <div class="modal-content memory-lightbox-content" role="dialog" aria-modal="true" aria-labelledby="memoryLightboxTitle">
+      <button class="close-btn" type="button" aria-label="Close photo">&#10005;</button>
+      <p class="section-kicker">Shared memory</p>
+      <h2 id="memoryLightboxTitle"></h2>
+      <img class="memory-lightbox-image" alt="Shared couple memory" />
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const close = () => {
+    modal.classList.add("hidden");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("memory-modal-open");
+  };
+  modal.querySelector(".close-btn").addEventListener("click", close);
+  modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  return modal;
+}
+
+async function openMemory(memory) {
+  const modal = ensureMemoryLightbox();
+  const image = modal.querySelector(".memory-lightbox-image");
+  const title = modal.querySelector("#memoryLightboxTitle");
+  modal.dataset.currentMemoryId = memory.id;
+  image.src = memory.thumbnailData;
+  title.textContent = memory.title || "A favorite moment";
+  modal.classList.remove("hidden");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("memory-modal-open");
+
+  try {
+    const imageSnapshot = await get(ref(db, `memoryImages/${memory.id}`));
+    const imageRecord = imageSnapshot.val();
+    if (imageRecord?.imageData && modal.dataset.currentMemoryId === memory.id && !modal.classList.contains("hidden")) {
+      image.src = imageRecord.imageData;
+    }
+  } catch (error) {
+    console.error("Could not load the full-size photo", error);
+  }
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const message = document.getElementById("profileSaveMessage");
+  const displayName = document.getElementById("profileNameInput")?.value.trim();
+  const birthday = document.getElementById("profileBirthdayInput")?.value || "";
+  const bio = document.getElementById("profileBioInput")?.value.trim() || "";
+  if (!displayName) {
+    setMessage(message, "Add a display name first.", true);
+    return;
+  }
+
+  setBusy(form, true);
+  try {
+    const updated = { ...context.profile, displayName, birthday, bio, updatedAt: Date.now() };
+    await set(ref(db, `coupleProfiles/${context.user.uid}`), updated);
+    context.profile = updated;
+    localStorage.setItem("coupleSiteUser", context.member.profileName);
+    document.querySelectorAll("#navProfileName").forEach((element) => { element.textContent = displayName; });
+    document.querySelectorAll("#profilePageGreeting").forEach((element) => {
+      if (element.matches("h1")) element.textContent = `${displayName}'s space`;
+      else element.textContent = `${displayName}'s private love journal`;
+    });
+    const profileBioSummary = document.getElementById("profileBioSummary");
+    if (profileBioSummary) {
+      profileBioSummary.textContent = bio;
+      profileBioSummary.classList.toggle("hidden", !bio);
+    }
+    setMessage(message, "Your profile is saved.");
+    renderHomeFeatured();
+  } catch (error) {
+    console.error("Could not save profile", error);
+    setMessage(message, "Could not save your profile. Check the database setup and try again.", true);
+  } finally {
+    setBusy(form, false);
+  }
+}
+
+async function saveBirthdayMessage(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const message = document.getElementById("birthdayMessageSaveMessage");
+  const title = document.getElementById("birthdayMessageTitleInput")?.value.trim() || "A birthday message for you";
+  const body = document.getElementById("birthdayMessageBodyInput")?.value.trim();
+  const unlockDate = document.getElementById("birthdayMessageUnlockInput")?.value;
+  if (!body || !unlockDate) {
+    setMessage(message, "Write a message and choose when it should appear.", true);
+    return;
+  }
+
+  setBusy(form, true);
+  try {
+    await set(ref(db, `birthdayMessages/${context.user.uid}/${context.member.partnerUid}/${unlockDate}`), {
+      editorUid: context.user.uid,
+      recipientUid: context.member.partnerUid,
+      title,
+      body,
+      unlockDate,
+      updatedAt: Date.now()
+    });
+    const snapshot = await get(ref(db, `birthdayMessages/${context.user.uid}/${context.member.partnerUid}`));
+    context.outgoingMessages = normalizeMessages(snapshot.val());
+    setMessage(message, `Your message for ${context.partner.profileName || context.partner.profileKey || context.member.partnerName} is saved.`);
+  } catch (error) {
+    console.error("Could not save birthday message", error);
+    setMessage(message, "Could not save that message. Check the database setup and try again.", true);
+  } finally {
+    setBusy(form, false);
+  }
+}
+
+function fillSettings() {
+  const profile = context.profile;
+  const nameInput = document.getElementById("profileNameInput");
+  const birthdayInput = document.getElementById("profileBirthdayInput");
+  const bioInput = document.getElementById("profileBioInput");
+  if (nameInput) nameInput.value = profile.displayName || context.member.profileName;
+  if (birthdayInput) birthdayInput.value = profile.birthday || "";
+  if (bioInput) bioInput.value = profile.bio || "";
+
+  const partnerName = context.partnerProfile.displayName || context.partner.profileName || context.member.partnerName || "your person";
+  const recipientName = document.getElementById("birthdayMessageEditorFor");
+  if (recipientName) recipientName.textContent = partnerName;
+  const editorHeading = document.querySelector(".birthday-editor-card h2");
+  if (editorHeading) editorHeading.innerHTML = `Write a birthday message for <span id="birthdayMessageEditorFor"></span>`;
+  const updatedRecipient = document.getElementById("birthdayMessageEditorFor");
+  if (updatedRecipient) updatedRecipient.textContent = partnerName;
+
+  const closestMessage = context.outgoingMessages.find((item) => item.unlockDate >= new Date().toISOString().slice(0, 10)) || context.outgoingMessages.at(-1);
+  document.getElementById("birthdayMessageTitleInput").value = closestMessage?.title || "Happy Birthday, my love";
+  document.getElementById("birthdayMessageBodyInput").value = closestMessage?.body || "";
+  document.getElementById("birthdayMessageUnlockInput").value = closestMessage?.unlockDate || dateForNextBirthday(context.partnerProfile.birthday);
+
+  renderPhotoManager();
+}
+
+function renderPhotoManager() {
+  const grid = document.getElementById("photoManagerGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  if (!context.memories.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "No photos yet. Add one above, or upload the photos already in your project from your phone or computer.";
+    grid.appendChild(empty);
+    return;
+  }
+  context.memories.forEach((memory) => grid.appendChild(makePhotoCard(memory, { manager: true })));
+}
+
+async function toggleFeaturedPhoto(id) {
+  const current = [...(context.profile.featuredPhotoIds || [])];
+  const index = current.indexOf(id);
+  if (index >= 0) current.splice(index, 1);
+  else if (current.length < featuredPhotoLimit) current.push(id);
+  else {
+    window.alert("You can feature up to three photos. Remove one first, then choose another.");
+    return;
+  }
+
+  try {
+    context.profile.featuredPhotoIds = current;
+    await update(ref(db, `coupleProfiles/${context.user.uid}`), { featuredPhotoIds: current, updatedAt: Date.now() });
+    renderPhotoManager();
+    renderHomeFeatured();
+  } catch (error) {
+    console.error("Could not update featured photos", error);
+    window.alert("Could not update your featured photos. Try again.");
+  }
+}
+
+async function editMemoryCaption(memory) {
+  const updatedTitle = window.prompt("Edit this photo's caption", memory.title || "");
+  if (updatedTitle === null) return;
+  const title = updatedTitle.trim().slice(0, 80) || "A favorite moment";
+  try {
+    await update(ref(db, `memories/${memory.id}`), { title });
+    memory.title = title;
+    renderPhotoManager();
+    renderGallery();
+    renderHomeFeatured();
+  } catch (error) {
+    console.error("Could not update photo caption", error);
+    window.alert("Could not update that caption. Check the database rules and try again.");
+  }
+}
+
+async function deleteMemory(id) {
+  if (!window.confirm("Remove this photo from your shared memories?")) return;
+  try {
+    await Promise.all([
+      remove(ref(db, `memories/${id}`)),
+      remove(ref(db, `memoryImages/${id}`))
+    ]);
+    context.memories = context.memories.filter((memory) => memory.id !== id);
+    context.profile.featuredPhotoIds = (context.profile.featuredPhotoIds || []).filter((photoId) => photoId !== id);
+    await update(ref(db, `coupleProfiles/${context.user.uid}`), { featuredPhotoIds: context.profile.featuredPhotoIds });
+    renderPhotoManager();
+    renderGallery();
+    renderHomeFeatured();
+  } catch (error) {
+    console.error("Could not remove photo", error);
+    window.alert("Could not remove that photo. Check the database rules and try again.");
+  }
+}
+
+async function compressPhoto(file) {
+  if (!file || !file.type.startsWith("image/")) throw new Error("Choose an image file.");
+  if (file.size > maxPhotoFileBytes) throw new Error("Choose a photo smaller than 12 MB.");
+
+  let bitmap;
+  try {
+    if (typeof createImageBitmap === "function") {
+      bitmap = await createImageBitmap(file);
+    } else {
+      bitmap = await new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(image);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Could not read this image."));
+        };
+        image.src = objectUrl;
+      });
+    }
+  } catch {
+    throw new Error("This browser could not open that photo format. Try a JPG, PNG, or WebP image.");
+  }
+
+  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d", { alpha: false });
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+
+  let imageData = "";
+  let outputType = "image/webp";
+  for (let quality = 0.8; quality >= 0.4; quality -= 0.08) {
+    imageData = canvas.toDataURL(outputType, quality);
+    if (!imageData.startsWith(`data:${outputType}`)) {
+      outputType = "image/jpeg";
+      imageData = canvas.toDataURL(outputType, quality);
+    }
+    if (imageData.length <= maxPhotoDataChars) break;
+  }
+  if (imageData.length > maxPhotoDataChars) throw new Error("This photo is unusually detailed. Choose a smaller image and try again.");
+
+  const thumbScale = Math.min(1, 520 / Math.max(canvas.width, canvas.height));
+  const thumb = document.createElement("canvas");
+  thumb.width = Math.max(1, Math.round(canvas.width * thumbScale));
+  thumb.height = Math.max(1, Math.round(canvas.height * thumbScale));
+  thumb.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0, thumb.width, thumb.height);
+  let thumbnailData = thumb.toDataURL(outputType, 0.7);
+  if (!thumbnailData.startsWith(`data:${outputType}`)) thumbnailData = thumb.toDataURL("image/jpeg", 0.7);
+  return { imageData, thumbnailData };
+}
+
+function setupPhotoUpload() {
+  const form = document.getElementById("photoUploadForm");
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const message = document.getElementById("photoUploadMessage");
+    const fileInput = document.getElementById("photoFileInput");
+    const file = fileInput?.files?.[0];
+    if (!file) {
+      setMessage(message, "Choose a photo first.", true);
+      return;
     }
 
-    if (slideshow && !slideshow.classList.contains("hidden")) {
-      if (event.key === "ArrowLeft") {
-        showSlide(currentSlide - 1);
-      }
-
-      if (event.key === "ArrowRight") {
-        showSlide(currentSlide + 1);
-      }
-    }
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      stopSlideshowAutoPlay();
-    } else if (slideshow && !slideshow.classList.contains("hidden")) {
-      startSlideshowAutoPlay();
-    }
-  });
-
-  actionButtons.forEach((button) => {
-    button.addEventListener("click", async () => {
+    setBusy(form, true);
+    setMessage(message, "Resizing your photo on this device…");
+    try {
+      const photo = await compressPhoto(file);
+      const memoryRef = push(ref(db, "memories"));
+      const id = memoryRef.key;
+      const title = document.getElementById("photoTitleInput")?.value.trim() || "A favorite moment";
+      const createdAt = Date.now();
+      await set(memoryRef, {
+        ownerUid: context.user.uid,
+        partnerUid: context.member.partnerUid,
+        title,
+        thumbnailData: photo.thumbnailData,
+        createdAt
+      });
       try {
-        await sendLoveAction(button.dataset.action);
+        await set(ref(db, `memoryImages/${id}`), {
+          ownerUid: context.user.uid,
+          partnerUid: context.member.partnerUid,
+          imageData: photo.imageData
+        });
       } catch (error) {
-        console.error(error);
-        alert("Something went wrong while sending the love action.");
+        await remove(memoryRef);
+        throw error;
       }
+
+      context.memories.unshift({ id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt });
+      renderPhotoManager();
+      renderGallery();
+      setMessage(message, "Photo added to your shared memories.");
+      form.reset();
+    } catch (error) {
+      console.error("Could not add photo", error);
+      setMessage(message, error?.message || "Could not add that photo. Check your database rules and try again.", true);
+    } finally {
+      setBusy(form, false);
+    }
+  });
+}
+
+function setupProfileForms() {
+  document.getElementById("profileForm")?.addEventListener("submit", saveProfile);
+  document.getElementById("birthdayMessageForm")?.addEventListener("submit", saveBirthdayMessage);
+  setupPhotoUpload();
+  fillSettings();
+}
+
+async function initializeProtectedPage(user) {
+  const loaded = await loadContext(user);
+  if (!loaded) {
+    await signOut(auth);
+    window.location.replace("login.html?reason=not-linked");
+    return;
+  }
+
+  renderGallery();
+  renderHomeFeatured();
+  updateHomeBirthdayCountdown();
+  if (document.getElementById("homeBirthdayCount")) setInterval(updateHomeBirthdayCountdown, 1000);
+  if (document.getElementById("profileForm")) setupProfileForms();
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+      } finally {
+        localStorage.removeItem("coupleSiteUser");
+        window.location.replace("login.html");
+      }
+    });
+  }
+
+  if (!legacyLoaded) {
+    legacyLoaded = true;
+    try {
+      await import("./legacy-script.js");
+    } catch (error) {
+      legacyLoaded = false;
+      console.error("Could not load the site's interactive features", error);
+    }
+  }
+}
+
+if (loginForm) {
+  setupLoginPage();
+} else if (!resetPasswordForm && logoutBtn) {
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      window.location.replace("login.html");
+      return;
+    }
+    initializeProtectedPage(user).catch(async (error) => {
+      console.error("Could not load profile data", error);
+      await signOut(auth);
+      window.location.replace("login.html?reason=not-linked");
     });
   });
 }
 
-/* =========================
-   INIT
-   ========================= */
-function init() {
-  selectedHistoryDate = startOfDay(new Date());
-
-  setupSectionReveal();
-
-  if (actionButtons.length) {
-    ensureIdentity();
-  }
-
-  updateAnniversaryCounter();
-  updateBirthdayCounter();
-  updateCurrentBirthdayWish();
-  renderBirthdayArchive();
-  renderHistoryForSelectedDate();
-  setupEventListeners();
-  setupFirebase();
-
-  if (slideshow) {
-    enableSlideView();
-  }
-
-  if (songPlayer) {
-    showSong(currentSongIndex);
-  }
-
-  if (puzzleBoard) {
-    showPuzzlePhoto(currentPuzzleImageIndex);
-  }
-
-  if (annYears || menuriDays || birthdayLocked || birthdayArchiveList) {
-    setInterval(() => {
-      updateAnniversaryCounter();
-      updateBirthdayCounter();
-      updateCurrentBirthdayWish();
-      renderBirthdayArchive();
-    }, 1000);
-  }
-
-  if (floatingHearts) {
-    setInterval(spawnFloatingHeart, 1100);
-  }
-}
-
-init();

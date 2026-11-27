@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fff8f6" />
+  <meta name="description" content="Manage your couple profile and shared memories." />
+  <title>Sasiru + Menuri | Profile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="topic-page profile-settings-page">
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="floating-hearts" id="floatingHearts" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="logo" href="index.html" aria-label="Go to home">
+      <span class="logo-mark">S+M</span>
+      <span class="logo-text">Sasiru + Menuri</span>
+    </a>
+    <button id="menuToggle" class="menu-toggle" type="button" aria-controls="mobileNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="nav" id="mobileNav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="gallery.html">Memories</a>
+      <a href="birthday.html">Birthday</a>
+      <a href="archive.html">Archive</a>
+      <a href="music.html">Song</a>
+      <a href="game.html">Puzzle</a>
+      <a href="love-actions.html">Love</a>
+      <a class="nav-profile-link" href="settings.html" aria-current="page">Profile · <span id="navProfileName">My Space</span></a>
+      <button id="logoutBtn" class="nav-logout" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="section settings-intro">
+      <p class="eyebrow">Your space</p>
+      <h1 id="profilePageGreeting">Your profile</h1>
+      <p class="section-text">Set up your details, choose the memories you want to feature, and write the birthday message that will appear in your person's space.</p>
+    </section>
+
+    <section class="section settings-grid">
+      <article class="card settings-card">
+        <p class="section-kicker">Your details</p>
+        <h2>Make this profile yours</h2>
+        <form id="profileForm" class="stacked-form">
+          <label for="profileNameInput">Display name</label>
+          <input id="profileNameInput" name="displayName" maxlength="40" required />
+          <label for="profileBirthdayInput">Your birthday</label>
+          <input id="profileBirthdayInput" name="birthday" type="date" />
+          <p class="field-hint">Only you and your partner can see this date.</p>
+          <label for="profileBioInput">A little about you</label>
+          <textarea id="profileBioInput" name="bio" rows="4" maxlength="300" placeholder="Your favorite little things..."></textarea>
+          <button class="btn btn-primary" type="submit">Save my profile</button>
+          <p id="profileSaveMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+
+      <article class="card settings-card birthday-editor-card">
+        <p class="section-kicker">A surprise for your person</p>
+        <h2>Write <span id="birthdayMessageEditorFor">your person's</span> birthday message</h2>
+        <p class="small-text">This message is shown on their Birthday page after the unlock date. They can see that a message is waiting before then.</p>
+        <form id="birthdayMessageForm" class="stacked-form">
+          <label for="birthdayMessageTitleInput">Message title</label>
+          <input id="birthdayMessageTitleInput" name="title" maxlength="80" placeholder="Happy Birthday, my love" />
+          <label for="birthdayMessageBodyInput">Your message</label>
+          <textarea id="birthdayMessageBodyInput" name="body" rows="6" maxlength="3000" required placeholder="Write something only they would love to read..."></textarea>
+          <label for="birthdayMessageUnlockInput">Show it on</label>
+          <input id="birthdayMessageUnlockInput" name="unlockDate" type="date" required />
+          <button class="btn btn-primary" type="submit">Save birthday message</button>
+          <p id="birthdayMessageSaveMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <p class="eyebrow">Shared memories</p>
+        <h2>Add a new photo</h2>
+        <p class="section-text">Photos are resized for phones before upload. Both profiles can see the shared gallery; you can feature up to three photos on your own home page.</p>
+      </div>
+      <article class="card upload-card">
+        <form id="photoUploadForm" class="photo-upload-form">
+          <label class="upload-picker" for="photoFileInput">
+            <span class="upload-icon" aria-hidden="true">＋</span>
+            <span>Choose a photo</span>
+            <small>Most phone photos · up to 12 MB</small>
+          </label>
+          <input id="photoFileInput" class="visually-hidden-input" type="file" accept="image/*" required />
+          <label for="photoTitleInput">Caption <span class="field-hint">(optional)</span></label>
+          <input id="photoTitleInput" maxlength="80" placeholder="A little note for this memory" />
+          <button class="btn btn-primary" type="submit">Add to shared memories</button>
+          <p id="photoUploadMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <p class="eyebrow">Your featured photos</p>
+        <h2>Choose what appears on your home page</h2>
+      </div>
+      <div id="photoManagerGrid" class="photo-manager-grid">
+        <p class="empty-state">Your shared gallery is loading...</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">Made for the two of you, and every memory still to come.</footer>
+  <script type="module" src="script.js"></script>
+</body>
+</html>

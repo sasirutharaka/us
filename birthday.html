@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Birthday wishes page for Sasiru and Menuri." />
-  <meta name="theme-color" content="#10192b" />
+  <meta name="theme-color" content="#fff8f6" />
   <title>Sasiru + Menuri | Birthday</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,6 +46,8 @@
       <a href="music.html">Song</a>
       <a href="game.html">Puzzle</a>
       <a href="love-actions.html">Love</a>
+      <a class="nav-profile-link" href="settings.html">Profile · <span id="navProfileName">My Space</span></a>
+      <button id="logoutBtn" class="nav-logout" type="button">Log out</button>
     </nav>
   </header>
 
@@ -59,7 +61,7 @@
       <div class="single-card-wrap">
         <div class="card birthday-counter-card">
           <p class="section-kicker">Countdown</p>
-          <h3>Menuri&apos;s Next Birthday</h3>
+          <h3 id="birthdayCounterTitle">Your Next Birthday</h3>
           <p class="small-text" id="menuriBirthdayLabel">
             Counting down to April 12 at 12:00 AM
           </p>
@@ -87,9 +89,8 @@
 
       <div id="birthdayLocked" class="birthday-lock card">
         <h3>Your Birthday Wish Is Locked For Now</h3>
-        <p class="small-text">
-          A special birthday message from Boo Boo will unlock at exactly 12:00
-          AM on your birthday.
+        <p id="birthdayLockCopy" class="small-text">
+          A special birthday message from your person will unlock on the date they chose.
         </p>
       </div>
 
@@ -120,20 +121,7 @@
       </button>
       <p class="section-kicker">Love Letter</p>
       <h3>My Love Letter</h3>
-      <p>
-        My dearest Menu,
-        <br /><br />
-        You are one of the most beautiful things that ever happened in my life.
-        Your smile, your voice, your care, and your love make my world feel
-        complete. This little website was made only for you and for us, with all
-        my love.
-        <br /><br />
-        Happy birthday, my everything. I want this place to keep our sweetest
-        memories safe, year after year, so we can always come back and feel how
-        special we are to each other.
-        <br /><br />
-        I love you so much.
-      </p>
+      <p id="loveLetterText">A little birthday note from your person.</p>
     </div>
   </div>
 

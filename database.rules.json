@@ -1,0 +1,55 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "coupleMembers": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || data.child('partnerUid').val() === auth.uid)",
+        ".write": false
+      }
+    },
+    "coupleProfiles": {
+      "$uid": {
+        ".read": "auth != null && root.child('coupleMembers').child(auth.uid).exists() && (auth.uid === $uid || root.child('coupleMembers').child(auth.uid).child('partnerUid').val() === $uid)",
+        ".write": "auth != null && auth.uid === $uid && root.child('coupleMembers').child(auth.uid).exists()"
+      }
+    },
+    "birthdayMessages": {
+      "$editorUid": {
+        "$recipientUid": {
+          ".read": "auth != null && (auth.uid === $editorUid || auth.uid === $recipientUid) && root.child('coupleMembers').child($editorUid).child('partnerUid').val() === $recipientUid",
+          ".write": "auth != null && auth.uid === $editorUid && root.child('coupleMembers').child(auth.uid).child('partnerUid').val() === $recipientUid",
+          "$unlockDate": {
+            ".validate": "newData.hasChildren(['editorUid', 'recipientUid', 'title', 'body', 'unlockDate']) && newData.child('editorUid').val() === $editorUid && newData.child('recipientUid').val() === $recipientUid && newData.child('unlockDate').val() === $unlockDate && newData.child('title').val().length <= 80 && newData.child('body').val().length <= 3000"
+          }
+        }
+      }
+    },
+    "memories": {
+      ".read": "auth != null && root.child('coupleMembers').child(auth.uid).exists()",
+      "$memoryId": {
+        ".write": "auth != null && ((newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('partnerUid').val() === root.child('coupleMembers').child(auth.uid).child('partnerUid').val() && (!data.exists() || data.child('ownerUid').val() === auth.uid)) || (!newData.exists() && data.child('ownerUid').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['ownerUid', 'partnerUid', 'title', 'thumbnailData', 'createdAt']) && newData.child('title').val().length <= 80 && newData.child('thumbnailData').val().length <= 350000)"
+      }
+    },
+    "memoryImages": {
+      ".read": "auth != null && root.child('coupleMembers').child(auth.uid).exists()",
+      "$memoryId": {
+        ".write": "auth != null && ((newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('partnerUid').val() === root.child('coupleMembers').child(auth.uid).child('partnerUid').val() && (!data.exists() || data.child('ownerUid').val() === auth.uid)) || (!newData.exists() && data.child('ownerUid').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['ownerUid', 'partnerUid', 'imageData']) && newData.child('imageData').val().length <= 1250000)"
+      }
+    },
+    "loveCounts": {
+      ".read": "auth != null && root.child('coupleMembers').child(auth.uid).exists()",
+      "$action": {
+        ".write": "auth != null && root.child('coupleMembers').child(auth.uid).exists() && newData.isNumber() && newData.val() === (data.val() === null ? 1 : data.val() + 1)"
+      }
+    },
+    "loveHistory": {
+      ".read": "auth != null && root.child('coupleMembers').child(auth.uid).exists()",
+      "$eventId": {
+        ".write": "auth != null && root.child('coupleMembers').child(auth.uid).exists() && ((newData.exists() && newData.child('from').val() === root.child('coupleMembers').child(auth.uid).child('profileName').val()) || (!newData.exists() && data.child('from').val() === root.child('coupleMembers').child(auth.uid).child('profileName').val()))"
+      }
+    }
+  }
+}
