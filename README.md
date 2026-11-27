@@ -29,13 +29,11 @@ The site already contains the public web configuration for Firebase project `bab
        "SASIRU_UID": {
          "displayName": "Sasiru",
          "birthday": "",
-         "bio": "",
          "featuredPhotoIds": []
        },
        "MENURI_UID": {
          "displayName": "Menuri",
          "birthday": "",
-         "bio": "",
          "featuredPhotoIds": []
        }
      }

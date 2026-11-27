@@ -145,7 +145,7 @@ async function readProfile(uid, displayName, createIfMissing = true) {
   const snapshot = await get(profileRef);
   if (snapshot.exists()) return { ...snapshot.val(), displayName: snapshot.val().displayName || displayName };
 
-  const emptyProfile = { displayName, birthday: "", bio: "", featuredPhotoIds: [], updatedAt: Date.now() };
+  const emptyProfile = { displayName, birthday: "", featuredPhotoIds: [], updatedAt: Date.now() };
   if (!createIfMissing) return emptyProfile;
   await set(profileRef, emptyProfile);
   return emptyProfile;
@@ -175,7 +175,7 @@ async function loadContext(user) {
     readProfile(user.uid, member.profileName),
     needsPartnerProfile
       ? readProfile(member.partnerUid, partner.profileName, false)
-      : Promise.resolve({ displayName: partner.profileName, birthday: "", bio: "", featuredPhotoIds: [] }),
+      : Promise.resolve({ displayName: partner.profileName, birthday: "", featuredPhotoIds: [] }),
     needsIncomingMessages ? get(ref(db, `birthdayMessages/${member.partnerUid}/${user.uid}`)) : Promise.resolve(null),
     needsOutgoingMessages ? get(ref(db, `birthdayMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
     needsMemories ? get(ref(db, "memories")) : Promise.resolve(null)
