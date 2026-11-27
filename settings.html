@@ -40,41 +40,38 @@
   <main class="page-shell">
     <section class="section settings-intro">
       <p class="eyebrow">Your space</p>
-      <h1 id="profilePageGreeting">Your profile</h1>
-      <p class="section-text">Set up your details, choose the memories you want to feature, and write the birthday message that will appear in your person's space.</p>
+      <h1 id="profilePageGreeting">Your space</h1>
+      <p class="section-text">Write birthday messages for your person, keep them updated, and add the memories you both love.</p>
     </section>
 
-    <section class="section settings-grid">
-      <article class="card settings-card">
-        <p class="section-kicker">Your details</p>
-        <h2>Make this profile yours</h2>
-        <form id="profileForm" class="stacked-form">
-          <label for="profileNameInput">Display name</label>
-          <input id="profileNameInput" name="displayName" maxlength="40" required />
-          <label for="profileBirthdayInput">Your birthday</label>
-          <input id="profileBirthdayInput" name="birthday" type="date" />
-          <p class="field-hint">Only you and your partner can see this date.</p>
-          <label for="profileBioInput">A little about you</label>
-          <textarea id="profileBioInput" name="bio" rows="4" maxlength="300" placeholder="Your favorite little things..."></textarea>
-          <button class="btn btn-primary" type="submit">Save my profile</button>
-          <p id="profileSaveMessage" class="form-message" role="status" aria-live="polite"></p>
-        </form>
-      </article>
-
+    <section class="section settings-grid settings-grid-single">
       <article class="card settings-card birthday-editor-card">
         <p class="section-kicker">A surprise for your person</p>
         <h2>Write <span id="birthdayMessageEditorFor">your person's</span> birthday message</h2>
-        <p class="small-text">This message is shown on their Birthday page after the unlock date. They can see that a message is waiting before then.</p>
+        <p class="small-text">Choose one of their upcoming birthdays. The date follows the birthday saved for their profile.</p>
         <form id="birthdayMessageForm" class="stacked-form">
           <label for="birthdayMessageTitleInput">Message title</label>
           <input id="birthdayMessageTitleInput" name="title" maxlength="80" placeholder="Happy Birthday, my love" />
           <label for="birthdayMessageBodyInput">Your message</label>
           <textarea id="birthdayMessageBodyInput" name="body" rows="6" maxlength="3000" required placeholder="Write something only they would love to read..."></textarea>
-          <label for="birthdayMessageUnlockInput">Show it on</label>
-          <input id="birthdayMessageUnlockInput" name="unlockDate" type="date" required />
-          <button class="btn btn-primary" type="submit">Save birthday message</button>
+          <label for="birthdayMessageBirthdayInput">Which birthday?</label>
+          <select id="birthdayMessageBirthdayInput" name="birthdayDate" required></select>
+          <p id="birthdayMessageBirthdayHint" class="field-hint" aria-live="polite"></p>
+          <div class="birthday-message-form-actions">
+            <button id="birthdayMessageSubmit" class="btn btn-primary" type="submit">Save birthday message</button>
+            <button id="birthdayMessageCancelEdit" class="btn btn-secondary hidden" type="button">Cancel edit</button>
+          </div>
           <p id="birthdayMessageSaveMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
+
+        <div class="saved-birthday-messages">
+          <div class="saved-birthday-heading">
+            <h3>Saved birthday messages</h3>
+            <p class="small-text">Edit or remove a message whenever you like.</p>
+          </div>
+          <div id="savedBirthdayMessageList" class="birthday-message-list"></div>
+          <p id="savedBirthdayMessageEmpty" class="empty-state">Your messages for upcoming birthdays will appear here.</p>
+        </div>
       </article>
     </section>
 

@@ -399,7 +399,7 @@ function updateBirthdayCounter() {
   const birthday = window.coupleProfile?.birthday || "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
     updateCountdown(new Date(), menuriDays, menuriHours, menuriMinutes, menuriSeconds);
-    setText(menuriBirthdayLabel, "Add your birthday in Profile to start your countdown.");
+    setText(menuriBirthdayLabel, "Your birthday countdown is waiting for its date.");
     setText(birthdayCounterTitle, "Your Next Birthday");
     return;
   }
@@ -435,7 +435,7 @@ function updateCurrentBirthdayWish() {
     birthdayLocked.classList.remove("hidden");
     birthdaySurprise.classList.add("hidden");
     setText(birthdayLockCopy, birthdayWishes.length
-      ? "A special birthday message from your person will unlock on the date they chose."
+      ? "A special birthday message from your person will unlock on your birthday."
       : "Your person has not set a birthday message yet. Check back later.");
     return;
   }

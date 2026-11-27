@@ -42,7 +42,7 @@ The site already contains the public web configuration for Firebase project `bab
    }
    ```
 
-5. Sign in with each account. In **Profile**, each person can set their own birthday and details, write or update a birthday message for the other person, add photos, and choose up to three favorites for their own home page.
+5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for each birthday countdown and upcoming-birthday choices. Sign in to write, edit, or delete birthday messages for the other person, add photos, and choose up to three favorites for your home page.
 
 ## Account management
 

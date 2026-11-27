@@ -1765,6 +1765,7 @@ body.history-modal-open #historyModal {
 
 .stacked-form input,
 .stacked-form textarea,
+.stacked-form select,
 .photo-upload-form input:not([type="file"]) {
   width: 100%;
   min-height: 3.15rem;
@@ -1784,6 +1785,7 @@ body.history-modal-open #historyModal {
 
 .stacked-form input:focus,
 .stacked-form textarea:focus,
+.stacked-form select:focus,
 .photo-upload-form input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1843,6 +1845,12 @@ body.history-modal-open #historyModal {
   gap: 1rem;
 }
 
+.settings-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
 .settings-card,
 .upload-card {
   padding: clamp(1rem, 3vw, 1.6rem);
@@ -1855,6 +1863,97 @@ body.history-modal-open #historyModal {
 
 .birthday-editor-card .small-text {
   margin: 0 0 1rem;
+}
+
+.birthday-message-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.birthday-message-form-actions .btn-primary {
+  flex: 1 1 14rem;
+}
+
+.saved-birthday-messages {
+  margin-top: 1.8rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.saved-birthday-heading {
+  margin-bottom: 1rem;
+}
+
+.saved-birthday-heading h3 {
+  margin: 0 0 0.3rem;
+  color: var(--text-main);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.8rem;
+}
+
+.birthday-message-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.birthday-message-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(104, 64, 88, 0.13);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.birthday-message-card h4 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 1rem;
+}
+
+.birthday-message-occasion {
+  margin: 0.35rem 0 0.6rem;
+  color: var(--accent-strong);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.birthday-message-preview {
+  margin: 0;
+  color: var(--text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.birthday-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.relationship-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.relationship-card h2 {
+  margin: 0.3rem 0 0.45rem;
+  color: var(--text-main);
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+
+.relationship-card .section-kicker,
+.relationship-card .small-text {
+  margin: 0;
+}
+
+.anniversary-count-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
 }
 
 .photo-upload-form {
@@ -2157,7 +2256,8 @@ body.history-modal-open #historyModal {
 .menu-toggle:focus-visible,
 .photo-upload-form input:focus-visible,
 .stacked-form input:focus-visible,
-.stacked-form textarea:focus-visible {
+.stacked-form textarea:focus-visible,
+.stacked-form select:focus-visible {
   outline: 3px solid rgba(168, 65, 92, 0.44);
   outline-offset: 3px;
 }
@@ -2196,6 +2296,7 @@ body.history-modal-open #historyModal {
 
 .stacked-form input,
 .stacked-form textarea,
+.stacked-form select,
 .photo-upload-form input:not([type="file"]) {
   color: var(--text-main);
   border-color: rgba(104, 64, 88, 0.17);
@@ -2254,6 +2355,20 @@ body.history-modal-open #historyModal {
 .empty-state {
   border-color: rgba(150, 82, 111, 0.22);
   background: rgba(255, 255, 255, 0.66);
+}
+
+@media (max-width: 700px) {
+  .relationship-card {
+    grid-template-columns: 1fr;
+  }
+
+  .anniversary-count-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .birthday-message-actions .btn {
+    flex: 1 1 8rem;
+  }
 }
 
 .site-footer {
