@@ -26,28 +26,15 @@
       <p class="section-text">Sign in to see your birthday countdown, shared memories, and the message your person is writing for you.</p>
 
       <form id="loginForm" class="stacked-form">
-        <label for="loginEmail">Email address <span class="field-hint">(your login username)</span></label>
+        <label for="loginEmail">Login email</label>
         <input id="loginEmail" name="email" type="email" autocomplete="username" inputmode="email" required placeholder="you@example.com" />
 
         <label for="loginPassword">Password</label>
         <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Your password" />
 
         <button class="btn btn-primary auth-submit" type="submit">Sign in</button>
-        <button id="forgotPasswordBtn" class="text-button" type="button">Forgot password?</button>
         <p id="loginMessage" class="form-message" role="status" aria-live="polite"></p>
       </form>
-      <form id="signupForm" class="stacked-form hidden">
-        <label for="signupEmail">Email address</label>
-        <input id="signupEmail" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" />
-
-        <label for="signupPassword">Create a password</label>
-        <input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="At least 6 characters" />
-
-        <button class="btn btn-primary auth-submit" type="submit">Create account</button>
-        <p id="signupMessage" class="form-message" role="status" aria-live="polite"></p>
-      </form>
-      <button id="authModeToggle" class="text-button" type="button">New here? Create your account</button>
-      <p class="small-text auth-footnote">Use an email address you can open. It is your sign-in name and where password reset links arrive.</p>
     </section>
   </main>
   <script type="module" src="script.js"></script>

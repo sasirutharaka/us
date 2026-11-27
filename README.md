@@ -8,7 +8,7 @@ The site already contains the public web configuration for Firebase project `bab
 
 1. In Firebase Console, open **Authentication → Sign-in method** and enable **Email/Password**. Under **Authentication → Settings → Authorized domains**, make sure `sasirutharaka.github.io` and `localhost` are listed.
 2. In **Realtime Database → Rules**, replace the rules with the contents of [`database.rules.json`](database.rules.json) and publish them. The rules allow only the two linked accounts to use the private site data; each person can edit their own profile and birthday messages for their partner.
-3. Create the two accounts under **Authentication → Users → Add user**, or choose **New here? Create your account** on the site. Use an email address each person can open: Firebase uses that email as the sign-in username and sends password resets there. The site accepts passwords of six characters or more; use unique passwords rather than the profile names.
+3. Create the two accounts under **Authentication → Users → Add user**. The site is sign-in only; it has no public account-creation form. Use each account's email address and password to sign in.
 4. In **Authentication → Users**, copy the User UID for each account. In **Realtime Database → Data**, add this structure, replacing the two UID placeholders:
 
    ```json
@@ -44,9 +44,9 @@ The site already contains the public web configuration for Firebase project `bab
 
 5. Sign in with each account. In **Profile**, each person can set their own birthday and details, write or update a birthday message for the other person, add photos, and choose up to three favorites for their own home page.
 
-## Password recovery
+## Account management
 
-On the sign-in page, enter the account email and choose **Forgot password?** Firebase sends its password reset email. Open the email link, follow Firebase's password reset page, then return to the site and sign in with the new password. Edit the reset email text under **Authentication → Templates → Password reset** if you want to customize the message.
+The website is for the two linked accounts and does not show sign-up or password-reset links. Manage both accounts directly in Firebase Authentication.
 
 ## Photos and privacy
 

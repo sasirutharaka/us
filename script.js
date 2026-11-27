@@ -3,8 +3,6 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
@@ -32,13 +30,8 @@ const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConf
 const auth = getAuth(firebaseApp);
 const db = getDatabase(firebaseApp);
 const loginForm = document.getElementById("loginForm");
-const signupForm = document.getElementById("signupForm");
-const resetPasswordForm = document.getElementById("resetPasswordForm");
 const logoutBtn = document.getElementById("logoutBtn");
-const authModeToggle = document.getElementById("authModeToggle");
 const loginMessage = document.getElementById("loginMessage");
-const signupMessage = document.getElementById("signupMessage");
-const resetPasswordMessage = document.getElementById("resetPasswordMessage");
 const featuredPhotoLimit = 3;
 const maxPhotoFileBytes = 12 * 1024 * 1024;
 const maxPhotoDataChars = 1_250_000;
@@ -111,15 +104,6 @@ function setupLoginPage() {
     setMessage(loginMessage, "This account is not linked to either profile yet. Finish the account setup in README.md.", true);
   }
 
-  authModeToggle?.addEventListener("click", () => {
-    const showSignup = signupForm?.classList.contains("hidden");
-    loginForm?.classList.toggle("hidden", showSignup);
-    signupForm?.classList.toggle("hidden", !showSignup);
-    authModeToggle.textContent = showSignup ? "Already have an account? Sign in" : "New here? Create your account";
-    setMessage(loginMessage, "");
-    setMessage(signupMessage, "");
-  });
-
   loginForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (authRequestInProgress) return;
@@ -137,46 +121,6 @@ function setupLoginPage() {
     } finally {
       authRequestInProgress = false;
       setBusy(loginForm, false);
-    }
-  });
-
-  signupForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (authRequestInProgress) return;
-    const email = document.getElementById("signupEmail")?.value.trim();
-    const password = document.getElementById("signupPassword")?.value;
-    authRequestInProgress = true;
-    setBusy(signupForm, true);
-    setMessage(signupMessage, "Creating your account…");
-
-    try {
-      await createUserWithEmailAndPassword(auth, email, password);
-      await signOut(auth);
-      setMessage(signupMessage, "Account created. Once both accounts exist, link them using the setup steps in README.md.");
-      signupForm.reset();
-    } catch (error) {
-      setMessage(signupMessage, explainAuthError(error), true);
-    } finally {
-      authRequestInProgress = false;
-      setBusy(signupForm, false);
-    }
-  });
-
-  document.getElementById("forgotPasswordBtn")?.addEventListener("click", async () => {
-    const email = document.getElementById("loginEmail")?.value.trim();
-    if (!email) {
-      setMessage(loginMessage, "Enter your email address first, then choose Forgot password?", true);
-      document.getElementById("loginEmail")?.focus();
-      return;
-    }
-
-    const continueUrl = new URL("index.html", window.location.href).href;
-    try {
-      await sendPasswordResetEmail(auth, email, { url: continueUrl });
-      setMessage(loginMessage, "Password reset email sent. Open the link in your inbox and follow the reset steps.");
-    } catch (error) {
-      console.error("Could not send password reset email", error);
-      setMessage(loginMessage, "Could not send the reset email. Check the address and try again.", true);
     }
   });
 
@@ -795,7 +739,7 @@ async function initializeProtectedPage(user) {
 
 if (loginForm) {
   setupLoginPage();
-} else if (!resetPasswordForm && logoutBtn) {
+} else if (logoutBtn) {
   onAuthStateChanged(auth, (user) => {
     if (!user) {
       window.location.replace("login.html");
