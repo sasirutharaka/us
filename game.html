@@ -58,13 +58,13 @@
         <h2>A puzzle made from one of your favorite photos</h2>
       </div>
 
-      <div class="puzzle-card" style="max-width:760px;margin:0 auto;">
+      <div class="puzzle-card puzzle-game-card">
         <div class="media-toolbar">
           <button id="prevPuzzleBtn" class="slide-btn media-nav-btn" type="button" aria-label="Previous puzzle photo">
             &#10094;
           </button>
           <div class="media-meta">
-            <h3 id="puzzlePhotoTitle">Puzzle Photo 1</h3>
+            <h3 id="puzzlePhotoTitle">Puzzle Photo <span class="puzzle-photo-index">1</span></h3>
           </div>
           <button id="nextPuzzleBtn" class="slide-btn media-nav-btn" type="button" aria-label="Next puzzle photo">
             &#10095;
@@ -88,7 +88,7 @@
 
         <div id="puzzle" class="puzzle-board"></div>
 
-        <div id="puzzleMessage" class="message-box">
+        <div id="puzzleMessage" class="message-box" role="status" aria-live="polite">
           Complete the photo puzzle to unlock the sweet message.
         </div>
 

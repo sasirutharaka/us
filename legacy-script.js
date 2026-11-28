@@ -158,6 +158,7 @@ let currentSongIndex = 0;
 let currentPuzzleImageIndex = 0;
 let slideshowInterval = null;
 let tilesOrder = [];
+let initialTilesOrder = [];
 let selectedIndex = null;
 let currentUser = localStorage.getItem("coupleSiteUser") || "";
 let lastSeenHistoryId = null;
@@ -855,7 +856,12 @@ function closeHistoryModalPanel() {
    PUZZLE
    ========================= */
 function updatePuzzlePhotoMeta() {
-  setText(puzzlePhotoTitle, `Puzzle Photo ${currentPuzzleImageIndex + 1}`);
+  if (puzzlePhotoTitle) {
+    const number = document.createElement("span");
+    number.className = "puzzle-photo-index";
+    number.textContent = String(currentPuzzleImageIndex + 1);
+    puzzlePhotoTitle.replaceChildren(document.createTextNode("Puzzle Photo "), number);
+  }
 
   if (puzzlePreview) {
     puzzlePreview.src = puzzleImages[currentPuzzleImageIndex];
@@ -896,6 +902,7 @@ function renderPuzzle() {
     tile.setAttribute("role", "button");
     tile.setAttribute("tabindex", "0");
     tile.setAttribute("aria-label", `Puzzle piece ${boardIndex + 1}`);
+    tile.setAttribute("aria-pressed", String(selectedIndex === boardIndex));
     tile.style.backgroundImage = `url("${puzzleImages[currentPuzzleImageIndex]}")`;
     tile.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
 
@@ -908,6 +915,9 @@ function renderPuzzle() {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         handleTileClick(boardIndex);
+        requestAnimationFrame(() => {
+          puzzleBoard.querySelector(`[data-board-index="${boardIndex}"]`)?.focus();
+        });
       }
     });
 
@@ -955,12 +965,12 @@ function checkPuzzleSolved() {
   }
 }
 
-function initPuzzleSolved() {
+function resetPuzzle() {
   if (!puzzleBoard) {
     return;
   }
 
-  tilesOrder = createSolvedOrder();
+  tilesOrder = initialTilesOrder.length ? [...initialTilesOrder] : createSolvedOrder();
   selectedIndex = null;
 
   if (finalMessage) {
@@ -984,6 +994,7 @@ function initPuzzleShuffled() {
   }
 
   tilesOrder = shuffled;
+  initialTilesOrder = [...shuffled];
   selectedIndex = null;
 
   if (finalMessage) {
@@ -1232,7 +1243,7 @@ function setupEventListeners() {
   }
 
   if (resetBtn) {
-    resetBtn.addEventListener("click", initPuzzleSolved);
+    resetBtn.addEventListener("click", resetPuzzle);
   }
 
   if (heartBurstBtn) {

@@ -851,6 +851,20 @@ audio {
   text-align: center;
 }
 
+.puzzle-game-card {
+  width: min(47.5rem, 100%);
+  margin-inline: auto;
+}
+
+.puzzle-photo-index {
+  font-family: "Manrope", sans-serif;
+  font-size: 0.92em;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  letter-spacing: -0.045em;
+}
+
 .puzzle-card > .button-row {
   margin-top: 1.35rem;
   margin-bottom: 0.85rem;
@@ -2105,6 +2119,53 @@ body.history-modal-open #historyModal {
   overflow-wrap: anywhere;
 }
 
+.message-demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 auto 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(168, 65, 92, 0.2);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-main);
+  box-shadow: var(--shadow-lg);
+}
+
+.message-demo-banner p {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.message-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.message-demo-controls a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.message-demo-controls a[aria-current="page"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  color: #fff;
+}
+
 .relationship-card {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
@@ -2749,6 +2810,14 @@ body.history-modal-open #historyModal {
 
   .relationship-wish-link {
     width: 100%;
+  }
+
+  .message-demo-banner {
+    align-items: stretch;
+  }
+
+  .message-demo-controls a {
+    flex: 1 1 calc(50% - 0.4rem);
   }
 }
 
