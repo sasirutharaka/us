@@ -1745,6 +1745,21 @@ body.history-modal-open #historyModal {
     width: 100%;
   }
 
+  .gallery-copy .view-switch {
+    display: grid;
+    width: min(100%, 28rem);
+    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .gallery-copy .view-switch .btn {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.55rem;
+    font-size: 0.9rem;
+  }
+
   .history-modal-content {
     width: min(100%, 34rem);
     max-height: min(88vh, 40rem);
