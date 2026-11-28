@@ -92,12 +92,12 @@
           <label class="upload-picker" for="photoFileInput">
             <span class="upload-icon" aria-hidden="true">＋</span>
             <span>Choose photos</span>
-            <span id="photoSelectedFiles" class="photo-selected-files" aria-live="polite">
-              <span class="photo-selected-empty">No photos selected</span>
-            </span>
             <small>Select multiple photos at once or add more later · up to 12 MB each</small>
           </label>
           <input id="photoFileInput" class="visually-hidden-input" type="file" accept="image/*" multiple />
+          <div id="photoSelectedFiles" class="photo-selected-files" aria-live="polite">
+            <span class="photo-selected-empty">No photos selected</span>
+          </div>
           <button class="btn btn-primary" type="submit">Add selected photos</button>
           <p id="photoUploadMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>

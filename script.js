@@ -1252,10 +1252,16 @@ function setupPhotoUpload() {
       return;
     }
     const names = document.createElement("span");
-    names.className = "photo-selected-name";
+    names.className = "photo-selected-count";
     const count = queuedPhotoFiles.length;
-    names.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected: ${queuedPhotoFiles.map((file) => file.name).join(", ")}`;
+    names.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected`;
     selectedFilesList.appendChild(names);
+    queuedPhotoFiles.forEach((file) => {
+      const name = document.createElement("span");
+      name.className = "photo-selected-name";
+      name.textContent = file.name;
+      selectedFilesList.appendChild(name);
+    });
   };
   fileInput?.addEventListener("change", () => {
     const existingKeys = new Set(queuedPhotoFiles.map(getFileKey));
