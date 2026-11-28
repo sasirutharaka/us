@@ -5,9 +5,7 @@ import {
   push,
   set,
   onValue,
-  runTransaction,
-  query,
-  limitToLast
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 const firebaseConfig = {
@@ -117,8 +115,14 @@ const historyPrevBtn = document.getElementById("historyPrevBtn");
 const historyNextBtn = document.getElementById("historyNextBtn");
 const historyTodayBtn = document.getElementById("historyTodayBtn");
 const historyDateLabel = document.getElementById("historyDateLabel");
+const historyDayView = document.getElementById("historyDayView");
+const historyMonthView = document.getElementById("historyMonthView");
+const historyDayViewBtn = document.getElementById("historyDayViewBtn");
+const historyMonthViewBtn = document.getElementById("historyMonthViewBtn");
 const historyYearSelect = document.getElementById("historyYearSelect");
 const historyMonthSelect = document.getElementById("historyMonthSelect");
+const historyMonthLabel = document.getElementById("historyMonthLabel");
+const historyMonthList = document.getElementById("historyMonthList");
 
 const identityModal = document.getElementById("identityModal");
 const chooseSasiru = document.getElementById("chooseSasiru");
@@ -160,6 +164,8 @@ let lastSeenHistoryId = null;
 let db = null;
 let allHistoryItems = [];
 let selectedHistoryDate = new Date();
+let selectedHistoryMonth = new Date();
+let historyView = "day";
 
 let touchStartX = 0;
 let touchEndX = 0;
@@ -632,7 +638,6 @@ function renderHistoryDateLabel() {
   }
 
   setText(historyDateLabel, getHistoryDateLabel(startOfDay(selectedHistoryDate)));
-  renderHistoryDateSelectors();
 }
 
 function renderHistoryDateSelectors() {
@@ -660,9 +665,9 @@ function renderHistoryDateSelectors() {
     }
   }
 
-  historyYearSelect.value = String(selectedHistoryDate.getFullYear());
-  historyMonthSelect.value = String(selectedHistoryDate.getMonth());
-  const isCurrentYear = selectedHistoryDate.getFullYear() === currentYear;
+  historyYearSelect.value = String(selectedHistoryMonth.getFullYear());
+  historyMonthSelect.value = String(selectedHistoryMonth.getMonth());
+  const isCurrentYear = selectedHistoryMonth.getFullYear() === currentYear;
   [...historyMonthSelect.options].forEach((option) => {
     option.disabled = isCurrentYear && Number(option.value) > new Date().getMonth();
   });
@@ -672,13 +677,99 @@ function selectHistoryMonthOrYear() {
   if (!historyYearSelect || !historyMonthSelect) return;
 
   const year = Number(historyYearSelect.value);
-  const month = Number(historyMonthSelect.value);
-  const day = selectedHistoryDate.getDate();
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const target = startOfDay(new Date(year, month, Math.min(day, lastDay)));
+  let month = Number(historyMonthSelect.value);
+  if (year === new Date().getFullYear() && month > new Date().getMonth()) {
+    month = new Date().getMonth();
+  }
+  selectedHistoryMonth = new Date(year, month, 1);
+  renderHistoryMonthView();
+}
+
+function createHistoryEntry(item) {
+  const entry = document.createElement("div");
+  entry.className = "history-item";
+
+  const title = document.createElement("div");
+  title.className = "history-title";
+  title.textContent = `${item.from} ${getHistoryLabel(item.action)}`;
+
+  const time = document.createElement("div");
+  time.className = "history-time";
+  time.textContent = formatOnlyTime(item.timestamp);
+  entry.append(title, time);
+  return entry;
+}
+
+function renderHistoryMonthView() {
+  if (!historyMonthList || !historyMonthLabel) return;
+
+  renderHistoryDateSelectors();
+  const year = selectedHistoryMonth.getFullYear();
+  const month = selectedHistoryMonth.getMonth();
+  setText(historyMonthLabel, new Intl.DateTimeFormat("en-LK", { month: "long", year: "numeric" }).format(selectedHistoryMonth));
+  historyMonthList.replaceChildren();
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = startOfDay(new Date());
-  selectedHistoryDate = target > today ? today : target;
-  renderHistoryForSelectedDate();
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day);
+    const card = document.createElement("article");
+    card.className = "history-month-day";
+
+    const dateButton = document.createElement("button");
+    dateButton.type = "button";
+    dateButton.className = "history-month-date";
+    dateButton.dataset.historyDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    dateButton.disabled = startOfDay(date) > today;
+
+    const dateText = document.createElement("span");
+    dateText.textContent = date.toLocaleDateString("en-LK", { weekday: "long", month: "long", day: "numeric" });
+    const openText = document.createElement("span");
+    openText.className = "history-open-day-label";
+    openText.textContent = dateButton.disabled ? "Upcoming" : "View day →";
+    dateButton.append(dateText, openText);
+    card.appendChild(dateButton);
+
+    const actions = allHistoryItems
+      .filter((item) => sameDay(new Date(item.timestamp), date))
+      .sort((a, b) => b.timestamp - a.timestamp);
+    if (!actions.length) {
+      const empty = document.createElement("p");
+      empty.className = "history-month-empty";
+      empty.textContent = dateButton.disabled ? "No actions yet." : "No love actions on this day.";
+      card.appendChild(empty);
+    } else {
+      const entries = document.createElement("div");
+      entries.className = "history-month-entries";
+      actions.forEach((item) => entries.appendChild(createHistoryEntry(item)));
+      card.appendChild(entries);
+    }
+    historyMonthList.appendChild(card);
+  }
+}
+
+function setHistoryView(view) {
+  historyView = view;
+  const isMonth = view === "month";
+  historyDayView?.classList.toggle("hidden", isMonth);
+  historyMonthView?.classList.toggle("hidden", !isMonth);
+  historyDayViewBtn?.classList.toggle("is-active", !isMonth);
+  historyMonthViewBtn?.classList.toggle("is-active", isMonth);
+  historyDayViewBtn?.setAttribute("aria-pressed", String(!isMonth));
+  historyMonthViewBtn?.setAttribute("aria-pressed", String(isMonth));
+
+  if (isMonth) {
+    selectedHistoryMonth = new Date(selectedHistoryDate.getFullYear(), selectedHistoryDate.getMonth(), 1);
+    renderHistoryMonthView();
+  } else {
+    renderHistoryForSelectedDate();
+  }
+}
+
+function openHistoryDate(dateKey) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  selectedHistoryDate = startOfDay(new Date(year, month - 1, day));
+  setHistoryView("day");
 }
 
 function renderHistoryForSelectedDate() {
@@ -772,7 +863,8 @@ function openHistoryModalPanel() {
   document.body.classList.add("history-modal-open");
   historyModal.classList.remove("hidden");
   historyModal.setAttribute("aria-hidden", "false");
-  renderHistoryForSelectedDate();
+  if (historyView === "month") renderHistoryMonthView();
+  else renderHistoryForSelectedDate();
 }
 
 function closeHistoryModalPanel() {
@@ -1082,11 +1174,12 @@ function setupFirebase() {
     renderCounts(counts);
   });
 
-  onValue(query(ref(db, "loveHistory"), limitToLast(100)), (snapshot) => {
+  onValue(ref(db, "loveHistory"), (snapshot) => {
     const data = snapshot.val() || {};
     allHistoryItems = Object.entries(data).map(([id, value]) => ({ id, ...value }));
 
-    renderHistoryForSelectedDate();
+    if (historyView === "month") renderHistoryMonthView();
+    else renderHistoryForSelectedDate();
 
     const sorted = [...allHistoryItems].sort((a, b) => b.timestamp - a.timestamp);
     if (!sorted.length) {
@@ -1227,8 +1320,14 @@ function setupEventListeners() {
     historyTodayBtn.addEventListener("click", goToTodayHistory);
   }
 
+  historyDayViewBtn?.addEventListener("click", () => setHistoryView("day"));
+  historyMonthViewBtn?.addEventListener("click", () => setHistoryView("month"));
   historyYearSelect?.addEventListener("change", selectHistoryMonthOrYear);
   historyMonthSelect?.addEventListener("change", selectHistoryMonthOrYear);
+  historyMonthList?.addEventListener("click", (event) => {
+    const dateButton = event.target.closest("button[data-history-date]");
+    if (dateButton && !dateButton.disabled) openHistoryDate(dateButton.dataset.historyDate);
+  });
 
   if (hasElements(menuToggle, mobileNav)) {
     menuToggle.addEventListener("click", () => {

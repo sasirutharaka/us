@@ -164,32 +164,43 @@
       <p class="section-kicker">Story log</p>
       <h3>Love History</h3>
       <div class="history-shell">
-        <div class="history-nav">
-          <button id="historyPrevBtn" class="btn btn-secondary history-nav-btn" type="button">
-            &#10094;
-          </button>
-          <button id="historyTodayBtn" class="btn btn-primary history-nav-btn today-btn" type="button">
-            Today
-          </button>
-          <div id="historyDateLabel" class="history-date-label">Today</div>
-          <button id="historyNextBtn" class="btn btn-secondary history-nav-btn" type="button">
-            &#10095;
-          </button>
+        <div class="history-view-toggle" role="group" aria-label="History view">
+          <button id="historyDayViewBtn" class="btn btn-secondary is-active" type="button" aria-pressed="true">Day</button>
+          <button id="historyMonthViewBtn" class="btn btn-secondary" type="button" aria-pressed="false">Month</button>
         </div>
 
-        <div class="history-jump-controls">
-          <label class="history-select-field" for="historyYearSelect">
-            <span>Year</span>
-            <select id="historyYearSelect" aria-label="Select history year"></select>
-          </label>
-          <label class="history-select-field" for="historyMonthSelect">
-            <span>Month</span>
-            <select id="historyMonthSelect" aria-label="Select history month"></select>
-          </label>
+        <div id="historyDayView">
+          <div class="history-nav">
+            <button id="historyPrevBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Previous day">
+              &#10094;
+            </button>
+            <button id="historyTodayBtn" class="btn btn-primary history-nav-btn today-btn" type="button">
+              Today
+            </button>
+            <div id="historyDateLabel" class="history-date-label">Today</div>
+            <button id="historyNextBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Next day">
+              &#10095;
+            </button>
+          </div>
+
+          <div id="historyList" class="history-list">
+            <div class="history-empty">No love actions yet.</div>
+          </div>
         </div>
 
-        <div id="historyList" class="history-list">
-          <div class="history-empty">No love actions yet.</div>
+        <div id="historyMonthView" class="hidden">
+          <div class="history-jump-controls">
+            <label class="history-select-field" for="historyYearSelect">
+              <span>Year</span>
+              <select id="historyYearSelect" aria-label="Select history year"></select>
+            </label>
+            <label class="history-select-field" for="historyMonthSelect">
+              <span>Month</span>
+              <select id="historyMonthSelect" aria-label="Select history month"></select>
+            </label>
+          </div>
+          <h4 id="historyMonthLabel" class="history-month-label"></h4>
+          <div id="historyMonthList" class="history-month-list"></div>
         </div>
       </div>
     </div>
