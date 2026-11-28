@@ -456,15 +456,15 @@ function updateMessageSchedulePreview() {
 
   if (!schedule) {
     preview.textContent = "Set your person's birthday before scheduling this message.";
-    if (hint) hint.textContent = "The message will unlock automatically at midnight Sri Lanka time on their birthday.";
+    if (hint) hint.textContent = "The message will unlock automatically at midnight on their birthday.";
     return null;
   }
 
   preview.textContent = schedule.label;
   if (hint) {
     hint.textContent = type === "anniversary"
-      ? "This uses your next anniversary and unlocks at 12:00 AM Sri Lanka time."
-      : "This uses their next birthday and unlocks at 12:00 AM Sri Lanka time.";
+      ? "This uses your next anniversary and unlocks at 12:00 AM."
+      : "This uses their next birthday and unlocks at 12:00 AM.";
   }
   return schedule;
 }
@@ -670,7 +670,7 @@ async function saveBirthdayMessage(event) {
     scheduleSavedMessageRefresh();
     form.reset();
     updateMessageSchedulePreview();
-    setMessage(message, `Saved for ${schedule.label}. It will unlock at 12:00 AM Sri Lanka time.`);
+    setMessage(message, `Saved for ${schedule.label}. It will unlock at 12:00 AM.`);
   } catch (error) {
     console.error("Could not save birthday message", error);
     setMessage(message, "Could not save that message. Publish the current database.rules.json rules in Firebase and try again.", true);
@@ -946,7 +946,7 @@ function renderIncomingMessageShelf(type) {
     } else {
       const locked = document.createElement("p");
       locked.className = "small-text";
-      locked.textContent = "This message will appear here at 12:00 AM Sri Lanka time on the occasion.";
+      locked.textContent = "This message will appear here at 12:00 AM on the occasion.";
       card.appendChild(locked);
     }
     list.appendChild(card);
@@ -971,7 +971,7 @@ function updateBirthdayLockedCard() {
     const windowCopy = document.getElementById("birthdayCurrentWishWindow");
     if (windowCopy) {
       const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
-      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight Sri Lanka time, then it moves into your history below.`;
+      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight, then it moves into your history below.`;
     }
     return;
   }
@@ -982,7 +982,7 @@ function updateBirthdayLockedCard() {
   if (title) title.textContent = schedule ? "Your Next Birthday Wish Is Locked" : "Your Birthday Wish Is Waiting";
   if (copy) {
     copy.textContent = schedule
-      ? `Next up: ${schedule.label}. Any wish for this birthday opens here at 12:00 AM Sri Lanka time. Opened wishes stay in your history below.`
+      ? `Next up: ${schedule.label}. Any wish for this birthday opens here at 12:00 AM. Opened wishes stay in your history below.`
       : "Add your birthday in your profile to see the next birthday wish date. Opened wishes stay in your history below.";
   }
 
@@ -1051,7 +1051,7 @@ function updateAnniversaryCountdown() {
   document.getElementById("anniversaryHours").textContent = String(hours).padStart(2, "0");
   document.getElementById("anniversaryMinutes").textContent = String(minutes).padStart(2, "0");
   document.getElementById("anniversarySeconds").textContent = String(seconds).padStart(2, "0");
-  label.textContent = `Counting down to ${schedule.label} at 12:00 AM Sri Lanka time.`;
+  label.textContent = `Counting down to ${schedule.label} at 12:00 AM.`;
 }
 
 function updateAnniversaryCurrentWish() {
@@ -1068,7 +1068,7 @@ function updateAnniversaryCurrentWish() {
     const windowCopy = document.getElementById("anniversaryCurrentWishWindow");
     if (windowCopy) {
       const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
-      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight Sri Lanka time, then it moves into your history below.`;
+      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight, then it moves into your history below.`;
     }
     return;
   }
@@ -1078,7 +1078,7 @@ function updateAnniversaryCurrentWish() {
   const copy = document.getElementById("anniversaryLockCopy");
   if (title) title.textContent = "Your Next Anniversary Wish Is Locked";
   if (copy) {
-    copy.textContent = `Next up: ${schedule.label}. Any wish for this anniversary opens here at 12:00 AM Sri Lanka time. Opened wishes stay in your history below.`;
+    copy.textContent = `Next up: ${schedule.label}. Any wish for this anniversary opens here at 12:00 AM. Opened wishes stay in your history below.`;
   }
   locked.classList.remove("hidden");
   surprise.classList.add("hidden");

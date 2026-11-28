@@ -463,7 +463,7 @@ function updateCurrentBirthdayWish() {
   if (!birthdayLocked) return;
   birthdayLocked.classList.remove("hidden");
   birthdaySurprise?.classList.add("hidden");
-  setText(birthdayLockCopy, "Your next birthday wish will open at midnight Sri Lanka time. Opened wishes stay in your history below.");
+  setText(birthdayLockCopy, "Your next birthday wish will open at midnight. Opened wishes stay in your history below.");
 }
 
 function createHeartBurst(x, y) {

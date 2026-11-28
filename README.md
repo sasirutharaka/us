@@ -40,7 +40,7 @@ The site already contains the public web configuration for Firebase project `bab
    }
    ```
 
-5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for birthday countdowns and automatically schedules the next birthday message. Anniversary dates follow March 1, 2025. All scheduled messages unlock at 12:00 AM Sri Lanka time. Sign in to write, edit, or delete upcoming messages, add photos, choose up to three featured photos for both home pages, and choose which photos appear in both puzzle games.
+5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for birthday countdowns and automatically schedules the next birthday message. Anniversary dates follow March 1, 2025. All scheduled messages unlock at 12:00 AM. Sign in to write, edit, or delete upcoming messages, add photos, choose up to three featured photos for both home pages, and choose which photos appear in both puzzle games.
 
 ## Account management
 
