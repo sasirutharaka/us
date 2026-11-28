@@ -49,14 +49,12 @@
     <section class="section settings-intro">
       <p class="eyebrow">Your space</p>
       <h1 id="profilePageGreeting">Your space</h1>
-      <p class="section-text">Write birthday and anniversary messages for your person, then add the memories you both love.</p>
     </section>
 
     <section class="section settings-grid settings-grid-single">
       <article class="card settings-card birthday-editor-card">
         <p class="section-kicker">A surprise for your person</p>
         <h2>Write <span id="birthdayMessageEditorFor">your person's</span> special message</h2>
-        <p class="small-text">Choose birthday or anniversary. The next date is filled in automatically and the message unlocks at 12:00 AM.</p>
         <form id="birthdayMessageForm" class="stacked-form">
           <label for="birthdayMessageTypeInput">Message type</label>
           <select id="birthdayMessageTypeInput" name="messageType">
@@ -66,7 +64,6 @@
           <div class="message-schedule-preview" aria-live="polite">
             <span class="field-hint">Next scheduled occasion</span>
             <strong id="birthdayMessageSchedulePreview">Loading date…</strong>
-            <p id="birthdayMessageScheduleHint" class="small-text"></p>
           </div>
           <label for="birthdayMessageTitleInput">Message title</label>
           <input id="birthdayMessageTitleInput" name="title" maxlength="80" placeholder="Happy Birthday, my love" />
@@ -81,7 +78,6 @@
         <div class="saved-birthday-messages">
           <div class="saved-birthday-heading">
             <h3>Upcoming messages</h3>
-            <p class="small-text">You can edit these until midnight on their occasion. Unlocked messages become permanent for your person.</p>
           </div>
           <div id="savedBirthdayMessageList" class="birthday-message-list"></div>
           <p id="savedBirthdayMessageEmpty" class="empty-state">Your upcoming birthday and anniversary messages will appear here.</p>
@@ -93,7 +89,6 @@
       <div class="section-heading">
         <p class="eyebrow">Shared memories</p>
         <h2>Add photos</h2>
-        <p class="section-text">Choose one or more photos. They are resized on your phone and shared with both accounts.</p>
       </div>
       <article class="card upload-card">
         <form id="photoUploadForm" class="photo-upload-form">
@@ -116,7 +111,6 @@
       <div class="section-heading">
         <p class="eyebrow">Shared photo choices</p>
         <h2>Choose photos for both of you</h2>
-        <p class="section-text">These choices sync between Sasiru and Menuri. Featured photos appear on both home pages; puzzle photos are used in both puzzle games.</p>
       </div>
       <div class="photo-choice-controls">
         <article class="card photo-choice-card">

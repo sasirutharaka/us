@@ -446,7 +446,6 @@ function messageMilestoneLabel(type, date, birthday = context.partnerProfile.bir
 function updateMessageSchedulePreview() {
   const typeSelect = document.getElementById("birthdayMessageTypeInput");
   const preview = document.getElementById("birthdayMessageSchedulePreview");
-  const hint = document.getElementById("birthdayMessageScheduleHint");
   const form = document.getElementById("birthdayMessageForm");
   if (!typeSelect || !preview || !form) return null;
 
@@ -458,16 +457,10 @@ function updateMessageSchedulePreview() {
 
   if (!schedule) {
     preview.textContent = "Set your person's birthday before scheduling this message.";
-    if (hint) hint.textContent = "The message will unlock automatically at midnight on their birthday.";
     return null;
   }
 
   preview.textContent = schedule.label;
-  if (hint) {
-    hint.textContent = type === "anniversary"
-      ? "This uses your next anniversary and unlocks at 12:00 AM."
-      : "This uses their next birthday and unlocks at 12:00 AM.";
-  }
   return schedule;
 }
 
