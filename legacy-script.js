@@ -117,6 +117,8 @@ const historyPrevBtn = document.getElementById("historyPrevBtn");
 const historyNextBtn = document.getElementById("historyNextBtn");
 const historyTodayBtn = document.getElementById("historyTodayBtn");
 const historyDateLabel = document.getElementById("historyDateLabel");
+const historyYearSelect = document.getElementById("historyYearSelect");
+const historyMonthSelect = document.getElementById("historyMonthSelect");
 
 const identityModal = document.getElementById("identityModal");
 const chooseSasiru = document.getElementById("chooseSasiru");
@@ -630,6 +632,53 @@ function renderHistoryDateLabel() {
   }
 
   setText(historyDateLabel, getHistoryDateLabel(startOfDay(selectedHistoryDate)));
+  renderHistoryDateSelectors();
+}
+
+function renderHistoryDateSelectors() {
+  if (!historyYearSelect || !historyMonthSelect) return;
+
+  const currentYear = new Date().getFullYear();
+  const historyYears = allHistoryItems
+    .map((item) => new Date(Number(item.timestamp)).getFullYear())
+    .filter((year) => Number.isFinite(year) && year >= 1970 && year <= currentYear);
+  const firstYear = Math.min(anniversaryDate.getFullYear(), currentYear, ...historyYears);
+  historyYearSelect.replaceChildren();
+  for (let year = currentYear; year >= firstYear; year -= 1) {
+    const option = document.createElement("option");
+    option.value = String(year);
+    option.textContent = String(year);
+    historyYearSelect.appendChild(option);
+  }
+
+  if (!historyMonthSelect.options.length) {
+    for (let month = 0; month < 12; month += 1) {
+      const option = document.createElement("option");
+      option.value = String(month);
+      option.textContent = new Intl.DateTimeFormat("en", { month: "long" }).format(new Date(2020, month, 1));
+      historyMonthSelect.appendChild(option);
+    }
+  }
+
+  historyYearSelect.value = String(selectedHistoryDate.getFullYear());
+  historyMonthSelect.value = String(selectedHistoryDate.getMonth());
+  const isCurrentYear = selectedHistoryDate.getFullYear() === currentYear;
+  [...historyMonthSelect.options].forEach((option) => {
+    option.disabled = isCurrentYear && Number(option.value) > new Date().getMonth();
+  });
+}
+
+function selectHistoryMonthOrYear() {
+  if (!historyYearSelect || !historyMonthSelect) return;
+
+  const year = Number(historyYearSelect.value);
+  const month = Number(historyMonthSelect.value);
+  const day = selectedHistoryDate.getDate();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const target = startOfDay(new Date(year, month, Math.min(day, lastDay)));
+  const today = startOfDay(new Date());
+  selectedHistoryDate = target > today ? today : target;
+  renderHistoryForSelectedDate();
 }
 
 function renderHistoryForSelectedDate() {
@@ -1177,6 +1226,9 @@ function setupEventListeners() {
   if (historyTodayBtn) {
     historyTodayBtn.addEventListener("click", goToTodayHistory);
   }
+
+  historyYearSelect?.addEventListener("change", selectHistoryMonthOrYear);
+  historyMonthSelect?.addEventListener("change", selectHistoryMonthOrYear);
 
   if (hasElements(menuToggle, mobileNav)) {
     menuToggle.addEventListener("click", () => {
