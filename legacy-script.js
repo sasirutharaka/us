@@ -150,6 +150,8 @@ const totalTiles = gridSize * gridSize;
 
 let currentSlide = 0;
 let currentSongIndex = 0;
+let songLoadRequestId = 0;
+let currentSongObjectUrl = null;
 let currentPuzzleImageIndex = 0;
 let slideshowInterval = null;
 let tilesOrder = [];
@@ -605,7 +607,7 @@ function handleSwipe() {
 /* =========================
    SONG PLAYER
    ========================= */
-function showSong(index, startPlayback = false) {
+async function showSong(index, startPlayback = false) {
   if (!hasElements(songPlayer, songTitle, songCounter)) {
     return;
   }
@@ -615,21 +617,64 @@ function showSong(index, startPlayback = false) {
   const track = songTracks[currentSongIndex];
   const shouldPlay = startPlayback || !songPlayer.paused;
   const playbackStatus = document.getElementById("songPlaybackStatus");
-
-  songPlayer.src = encodeURI(track.file);
-  songPlayer.load();
+  const requestId = ++songLoadRequestId;
 
   setText(songTitle, track.title);
   setText(songCounter, `Song ${currentSongIndex + 1} of ${songTracks.length}`);
-  setText(playbackStatus, shouldPlay ? "Loading song…" : "Tap play to listen. Use the arrows to choose a song.");
+  setText(playbackStatus, "Loading song…");
 
-  if (shouldPlay) {
-    songPlayer.play().then(() => {
-      setText(playbackStatus, "");
-    }).catch((error) => {
-      console.warn("The selected song could not start playing", error);
-      setText(playbackStatus, "Tap play on the audio controls to start this song.");
+  try {
+    const response = await fetch(track.file, { cache: "force-cache" });
+    if (!response.ok) throw new Error(`The audio request returned ${response.status}.`);
+    const audioBytes = await response.arrayBuffer();
+    if (requestId !== songLoadRequestId) return;
+
+    const objectUrl = URL.createObjectURL(new Blob([audioBytes], { type: "audio/mpeg" }));
+    const previousObjectUrl = currentSongObjectUrl;
+    currentSongObjectUrl = objectUrl;
+    songPlayer.pause();
+    songPlayer.src = objectUrl;
+
+    const metadataReady = new Promise((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timeoutId);
+        songPlayer.removeEventListener("loadedmetadata", onMetadata);
+        songPlayer.removeEventListener("error", onError);
+      };
+      const onMetadata = () => {
+        cleanup();
+        if (Number.isFinite(songPlayer.duration) && songPlayer.duration > 0) resolve();
+        else reject(new Error("The browser could not read this audio file's duration."));
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error(`The browser reported audio error ${songPlayer.error?.code || "unknown"}.`));
+      };
+      const timeoutId = setTimeout(() => {
+        cleanup();
+        reject(new Error("The browser did not finish reading the audio file."));
+      }, 30000);
+      songPlayer.addEventListener("loadedmetadata", onMetadata, { once: true });
+      songPlayer.addEventListener("error", onError, { once: true });
     });
+    songPlayer.load();
+    if (previousObjectUrl) URL.revokeObjectURL(previousObjectUrl);
+    await metadataReady;
+    if (requestId !== songLoadRequestId) return;
+
+    setText(playbackStatus, shouldPlay ? "" : "Tap play to listen. Use the arrows to choose a song.");
+    if (shouldPlay) {
+      try {
+        await songPlayer.play();
+      } catch (error) {
+        console.warn("The selected song could not start playing", error);
+        setText(playbackStatus, "Tap play on the audio controls to start this song.");
+      }
+    }
+  } catch (error) {
+    if (requestId !== songLoadRequestId) return;
+    console.error("Could not load the selected song", error);
+    setText(playbackStatus, "This song could not be loaded. Check your connection and try again.");
   }
 }
 
@@ -1210,9 +1255,6 @@ function setupEventListeners() {
   if (songPlayer) {
     const playbackStatus = document.getElementById("songPlaybackStatus");
     songPlayer.addEventListener("playing", () => setText(playbackStatus, ""));
-    songPlayer.addEventListener("error", () => {
-      setText(playbackStatus, "This song could not be loaded. Check your connection and try again.");
-    });
   }
 
   if (prevPuzzleBtn) {
