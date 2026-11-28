@@ -1689,6 +1689,10 @@ body.history-modal-open #historyModal {
     grid-template-columns: 1fr;
   }
 
+  .topic-page .birthday-counter-card .four-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .action-grid .action-button-grid,
   .action-grid .counts-five-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
