@@ -48,6 +48,7 @@ let authRequestInProgress = false;
 let legacyLoaded = false;
 let savedMessageRefreshTimer = null;
 let sharedPhotoSettingsUnsubscribe = null;
+let sharedMemoriesUnsubscribe = null;
 
 function setMessage(element, message, isError = false) {
   if (!element) return;
@@ -235,8 +236,8 @@ async function loadContext(user) {
   const needsMemories = Boolean(
     document.getElementById("galleryGrid") ||
     document.getElementById("photoManagerGrid") ||
-    document.getElementById("featuredMemories") ||
-    document.getElementById("puzzle")
+    document.getElementById("puzzle") ||
+    document.querySelector(".photo-collage")
   );
   const needsPartnerProfile = needsOutgoingMessages || needsMemories;
   const coupleSettingsUid = [user.uid, member.partnerUid].sort()[0];
@@ -452,9 +453,9 @@ function updateHomeBirthdayCountdown() {
   label.textContent = `Counting down to ${displayDate(schedule.date)}.`;
 }
 
-function makePhotoCard(memory, options = {}) {
-  const card = document.createElement(options.featured ? "figure" : "article");
-  card.className = options.featured ? "featured-memory-card" : "photo-manager-card";
+function makePhotoCard(memory) {
+  const card = document.createElement("article");
+  card.className = "photo-manager-card";
 
   const image = document.createElement("img");
   image.src = memory.thumbnailData;
@@ -464,20 +465,18 @@ function makePhotoCard(memory, options = {}) {
   image.addEventListener("click", () => openMemory(memory));
   card.appendChild(image);
 
-  if (options.manager) {
-    const actions = document.createElement("div");
-    actions.className = "photo-manager-actions";
+  const actions = document.createElement("div");
+  actions.className = "photo-manager-actions";
 
-    if (memory.ownerUid === context.user.uid) {
-      const deleteButton = document.createElement("button");
-      deleteButton.type = "button";
-      deleteButton.className = "btn btn-danger btn-small";
-      deleteButton.textContent = "Remove photo";
-      deleteButton.addEventListener("click", () => deleteMemory(memory.id));
-      actions.appendChild(deleteButton);
-    }
-    card.appendChild(actions);
+  if (memory.ownerUid === context.user.uid) {
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "btn btn-danger btn-small";
+    deleteButton.textContent = "Remove photo";
+    deleteButton.addEventListener("click", () => deleteMemory(memory.id));
+    actions.appendChild(deleteButton);
   }
+  card.appendChild(actions);
 
   return card;
 }
@@ -516,17 +515,8 @@ function renderGallery() {
 }
 
 function renderHomeFeatured() {
-  const container = document.getElementById("featuredMemories");
-  const empty = document.querySelector(".featured-memory-empty");
   const selectedIds = context.coupleSettings.featuredPhotoIds || [];
   const selected = selectedIds.map((id) => context.memories.find((memory) => memory.id === id)).filter(Boolean).slice(0, featuredPhotoLimit);
-  if (container) {
-    container.innerHTML = "";
-    selected.forEach((memory) => container.appendChild(makePhotoCard(memory, { featured: true })));
-    container.classList.toggle("hidden", selected.length === 0);
-  }
-  if (empty) empty.classList.toggle("hidden", selected.length > 0);
-
   const collage = document.querySelector(".photo-collage");
   if (collage) {
     collage.innerHTML = "";
@@ -1023,7 +1013,7 @@ function renderPhotoManager() {
       empty.textContent = "No photos yet. Add one above, or upload the photos already in your project from your phone or computer.";
       grid.appendChild(empty);
     } else {
-      context.memories.forEach((memory) => grid.appendChild(makePhotoCard(memory, { manager: true })));
+      context.memories.forEach((memory) => grid.appendChild(makePhotoCard(memory)));
     }
   }
   renderPhotoChoices("featured");
@@ -1126,6 +1116,17 @@ function setupPhotoPickerButtons() {
 
 function watchSharedPhotoSettings() {
   if (!context?.photoSettingsLoaded || sharedPhotoSettingsUnsubscribe) return;
+  sharedMemoriesUnsubscribe = onValue(
+    ref(db, "memories"),
+    (snapshot) => {
+      context.memories = asList(snapshot.val()).filter((item) => item.thumbnailData);
+      refreshGlobalPhotoSelections();
+      renderGallery();
+      renderHomeFeatured();
+      renderPhotoManager();
+    },
+    (error) => console.warn("Shared memories are unavailable; check the current database rules.", error)
+  );
   sharedPhotoSettingsUnsubscribe = onValue(
     ref(db, `coupleSettings/${context.coupleSettingsUid}`),
     (snapshot) => {
@@ -1269,7 +1270,10 @@ function setupPhotoUpload() {
         throw error;
       }
 
-      context.memories.unshift({ id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt });
+      const uploadedMemory = { id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt };
+      const existingMemoryIndex = context.memories.findIndex((memory) => memory.id === id);
+      if (existingMemoryIndex >= 0) context.memories[existingMemoryIndex] = uploadedMemory;
+      else context.memories.unshift(uploadedMemory);
       refreshGlobalPhotoSelections();
       renderPhotoManager();
       renderGallery();

@@ -2002,6 +2002,17 @@ body.history-modal-open #historyModal {
   font-size: clamp(1.8rem, 4vw, 2.6rem);
 }
 
+.inline-numerals {
+  font-family: "Manrope", sans-serif;
+  font-size: 0.72em;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  vertical-align: 0.08em;
+}
+
 .relationship-card .section-kicker,
 .relationship-card .small-text {
   margin: 0;
@@ -2031,11 +2042,13 @@ body.history-modal-open #historyModal {
 .photo-choice-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 1rem;
   margin-bottom: 2rem;
 }
 
 .photo-choice-card {
+  align-self: start;
   min-width: 0;
   overflow: hidden;
   padding: 0;
@@ -2054,6 +2067,12 @@ body.history-modal-open #historyModal {
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+
+.photo-picker-toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -3px;
+  border-radius: inherit;
 }
 
 .photo-picker-toggle > span:first-child {
@@ -2206,15 +2225,13 @@ body.history-modal-open #historyModal {
   border: 0;
 }
 
-.photo-manager-grid,
-.featured-memory-grid {
+.photo-manager-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   gap: 0.9rem;
 }
 
-.photo-manager-card,
-.featured-memory-card {
+.photo-manager-card {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -2222,8 +2239,7 @@ body.history-modal-open #historyModal {
   background: var(--surface);
 }
 
-.photo-manager-card > img,
-.featured-memory-card > img {
+.photo-manager-card > img {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
@@ -2252,16 +2268,6 @@ body.history-modal-open #historyModal {
   border-color: rgba(255, 125, 105, 0.35);
   color: #ffc5bb;
   background: rgba(255, 125, 105, 0.1);
-}
-
-.featured-memory-card {
-  margin: 0;
-}
-
-.featured-memory-card figcaption {
-  padding: 0.75rem;
-  color: var(--text-soft);
-  font-size: 0.85rem;
 }
 
 .empty-state {
@@ -2300,8 +2306,7 @@ body.history-modal-open #historyModal {
     grid-column: auto;
   }
 
-  .photo-manager-grid,
-  .featured-memory-grid {
+  .photo-manager-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2315,8 +2320,7 @@ body.history-modal-open #historyModal {
 }
 
 @media (max-width: 380px) {
-  .photo-manager-grid,
-  .featured-memory-grid {
+  .photo-manager-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2535,8 +2539,7 @@ body.history-modal-open #historyModal {
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
 }
 
-.photo-manager-card,
-.featured-memory-card {
+.photo-manager-card {
   border-color: rgba(104, 64, 88, 0.12);
   background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 10px 28px rgba(100, 55, 77, 0.08);
@@ -2577,13 +2580,11 @@ body.history-modal-open #historyModal {
 
 @media (hover: hover) {
   .photo-manager-card,
-  .featured-memory-card,
   .archive-card {
     transition: transform 0.22s ease, box-shadow 0.22s ease;
   }
 
   .photo-manager-card:hover,
-  .featured-memory-card:hover,
   .archive-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 18px 36px rgba(100, 55, 77, 0.13);
