@@ -606,7 +606,7 @@ function handleSwipe() {
 /* =========================
    SONG PLAYER
    ========================= */
-function showSong(index) {
+function showSong(index, startPlayback = false) {
   if (!hasElements(songPlayer, songTitle, songCounter)) {
     return;
   }
@@ -614,7 +614,8 @@ function showSong(index) {
   currentSongIndex = getWrappedIndex(index, songTracks.length);
 
   const track = songTracks[currentSongIndex];
-  const wasPlaying = !songPlayer.paused;
+  const shouldPlay = startPlayback || !songPlayer.paused;
+  const playbackStatus = document.getElementById("songPlaybackStatus");
 
   if (songSource) {
     songSource.src = encodeURI(track.file);
@@ -625,9 +626,15 @@ function showSong(index) {
 
   setText(songTitle, track.title);
   setText(songCounter, `Song ${currentSongIndex + 1} of ${songTracks.length}`);
+  setText(playbackStatus, shouldPlay ? "Loading song…" : "Tap play to listen. Use the arrows to choose a song.");
 
-  if (wasPlaying) {
-    songPlayer.play().catch(() => {});
+  if (shouldPlay) {
+    songPlayer.play().then(() => {
+      setText(playbackStatus, "");
+    }).catch((error) => {
+      console.warn("The selected song could not start playing", error);
+      setText(playbackStatus, "Tap play on the audio controls to start this song.");
+    });
   }
 }
 
@@ -1198,11 +1205,19 @@ function setupEventListeners() {
   }
 
   if (prevSongBtn) {
-    prevSongBtn.addEventListener("click", () => showSong(currentSongIndex - 1));
+    prevSongBtn.addEventListener("click", () => showSong(currentSongIndex - 1, true));
   }
 
   if (nextSongBtn) {
-    nextSongBtn.addEventListener("click", () => showSong(currentSongIndex + 1));
+    nextSongBtn.addEventListener("click", () => showSong(currentSongIndex + 1, true));
+  }
+
+  if (songPlayer) {
+    const playbackStatus = document.getElementById("songPlaybackStatus");
+    songPlayer.addEventListener("playing", () => setText(playbackStatus, ""));
+    songPlayer.addEventListener("error", () => {
+      setText(playbackStatus, "This song could not be loaded. Check your connection and try again.");
+    });
   }
 
   if (prevPuzzleBtn) {
