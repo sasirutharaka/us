@@ -1,0 +1,19 @@
+{
+  "id": "/us/",
+  "name": "Our Little World — Sasiru + Menuri",
+  "short_name": "Our Little World",
+  "start_url": "/us/index.html",
+  "scope": "/us/",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "background_color": "#fff8f6",
+  "theme_color": "#fff8f6",
+  "icons": [
+    {
+      "src": "/us/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
