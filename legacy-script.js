@@ -447,30 +447,15 @@ function updateBirthdayCounter() {
 }
 
 function updateCurrentBirthdayWish() {
-  if (!hasElements(birthdayLocked, birthdaySurprise, currentWishTitle, currentWishText)) {
+  if (typeof window.updateBirthdayLockedCard === "function") {
+    window.updateBirthdayLockedCard();
     return;
   }
 
-  const now = new Date();
-
-  const unlockedWishes = birthdayWishes
-    .filter((wish) => Number(wish.unlockAt) <= now.getTime())
-    .sort((a, b) => Number(b.unlockAt) - Number(a.unlockAt));
-
-  if (!unlockedWishes.length) {
-    birthdayLocked.classList.remove("hidden");
-    birthdaySurprise.classList.add("hidden");
-    setText(birthdayLockCopy, "Any birthday wish from your person will appear here at midnight Sri Lanka time on your birthday.");
-    return;
-  }
-
-  const latestWish = unlockedWishes[0];
-  birthdayLocked.classList.add("hidden");
-  birthdaySurprise.classList.remove("hidden");
-
-  setText(currentWishTitle, latestWish.title);
-  setText(currentWishText, latestWish.text);
-  setText(loveLetterText, latestWish.text);
+  if (!birthdayLocked) return;
+  birthdayLocked.classList.remove("hidden");
+  birthdaySurprise?.classList.add("hidden");
+  setText(birthdayLockCopy, "Your next birthday wish will open at midnight Sri Lanka time. Opened wishes stay in your history below.");
 }
 
 function createHeartBurst(x, y) {

@@ -332,6 +332,46 @@ function sharedMidnightFromDateKey(date) {
   return birthdayDateInYear(year, month, day).getTime();
 }
 
+function addCalendarMonthsToDateKey(dateKey, months) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return "";
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const monthIndex = year * 12 + month - 1 + months;
+  const targetYear = Math.floor(monthIndex / 12);
+  const targetMonth = (monthIndex % 12) + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  return dateToLocalIso(birthdayDateInYear(targetYear, targetMonth, Math.min(day, lastDay)));
+}
+
+function getLatestOccasionDateKey(type, now = Date.now()) {
+  let year;
+  let month;
+  let day;
+  if (type === "birthday") {
+    const birthday = context?.profile?.birthday || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return "";
+    [year, month, day] = birthday.split("-").map(Number);
+  } else {
+    [year, month, day] = relationshipStartDate.split("-").map(Number);
+  }
+
+  const currentYear = Number(getCoupleDateParts(new Date(now)).year);
+  let occasion = birthdayDateInYear(currentYear, month, day);
+  if (occasion.getTime() > now) occasion = birthdayDateInYear(currentYear - 1, month, day);
+  if (type === "anniversary" && occasion.getTime() < birthdayDateInYear(year, month, day).getTime()) return "";
+  if (type === "birthday" && occasion.getTime() < birthdayDateInYear(year, month, day).getTime()) return "";
+  return dateToLocalIso(occasion);
+}
+
+function getCurrentOccasionWish(type) {
+  const now = Date.now();
+  const dateKey = getLatestOccasionDateKey(type, now);
+  if (!dateKey) return null;
+  const hideAt = sharedMidnightFromDateKey(addCalendarMonthsToDateKey(dateKey, 7));
+  if (now >= hideAt) return null;
+  const messages = type === "anniversary" ? context.incomingAnniversaryMessages : context.incomingBirthdayMessages;
+  return messages.find((item) => item.unlockDate === dateKey && item.unlockAt <= now) || null;
+}
+
 function nextDateForMonthDay(month, day) {
   const now = new Date();
   const today = getCoupleDateParts(now);
@@ -878,7 +918,9 @@ function renderIncomingMessageShelf(type) {
 
   const messages = type === "anniversary" ? context.incomingAnniversaryMessages : context.incomingBirthdayMessages;
   const now = Date.now();
-  const sorted = [...messages].sort((a, b) => a.unlockAt - b.unlockAt);
+  const sorted = [...messages]
+    .filter((item) => item.unlockAt <= now && now >= sharedMidnightFromDateKey(addCalendarMonthsToDateKey(item.unlockDate, 7)))
+    .sort((a, b) => b.unlockAt - a.unlockAt);
   list.replaceChildren();
   empty.classList.toggle("hidden", sorted.length > 0);
 
@@ -911,6 +953,44 @@ function renderIncomingMessageShelf(type) {
   });
 }
 
+function updateBirthdayLockedCard() {
+  const locked = document.getElementById("birthdayLocked");
+  const surprise = document.getElementById("birthdaySurprise");
+  if (!locked) return;
+
+  const currentWish = getCurrentOccasionWish("birthday");
+  if (currentWish && surprise) {
+    locked.classList.add("hidden");
+    surprise.classList.remove("hidden");
+    const title = document.getElementById("currentWishTitle");
+    const body = document.getElementById("currentWishText");
+    if (title) title.textContent = currentWish.title || "Happy Birthday, my love";
+    if (body) body.textContent = currentWish.body;
+    const letter = document.getElementById("loveLetterText");
+    if (letter) letter.textContent = currentWish.body;
+    const windowCopy = document.getElementById("birthdayCurrentWishWindow");
+    if (windowCopy) {
+      const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
+      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight Sri Lanka time, then it moves into your history below.`;
+    }
+    return;
+  }
+
+  const schedule = getNextBirthdaySchedule(context?.profile?.birthday);
+  const title = locked.querySelector("h3");
+  const copy = document.getElementById("birthdayLockCopy");
+  if (title) title.textContent = schedule ? "Your Next Birthday Wish Is Locked" : "Your Birthday Wish Is Waiting";
+  if (copy) {
+    copy.textContent = schedule
+      ? `Next up: ${schedule.label}. Any wish for this birthday opens here at 12:00 AM Sri Lanka time. Opened wishes stay in your history below.`
+      : "Add your birthday in your profile to see the next birthday wish date. Opened wishes stay in your history below.";
+  }
+
+  locked.classList.remove("hidden");
+  surprise?.classList.add("hidden");
+}
+window.updateBirthdayLockedCard = updateBirthdayLockedCard;
+
 let incomingMessageRefreshTimer = null;
 
 async function refreshIncomingMilestoneMessages(type) {
@@ -929,6 +1009,7 @@ async function refreshIncomingMilestoneMessages(type) {
   window.dispatchEvent(new Event("couple-messages-updated"));
   renderIncomingMessageShelf(type);
   if (isAnniversary) updateAnniversaryCurrentWish();
+  else updateBirthdayLockedCard();
 }
 
 function scheduleIncomingMessageRefresh(type) {
@@ -937,9 +1018,14 @@ function scheduleIncomingMessageRefresh(type) {
     ? getNextAnniversarySchedule()
     : getNextBirthdaySchedule(context.profile.birthday);
   if (!schedule) return;
-  const delay = schedule.unlockAt - Date.now() + 100;
+  const currentWish = getCurrentOccasionWish(type);
+  const historyTransitionAt = currentWish
+    ? sharedMidnightFromDateKey(addCalendarMonthsToDateKey(currentWish.unlockDate, 7))
+    : Number.POSITIVE_INFINITY;
+  const nextTransitionAt = Math.min(schedule.unlockAt, historyTransitionAt);
+  const delay = nextTransitionAt - Date.now() + 100;
   incomingMessageRefreshTimer = setTimeout(async () => {
-    if (Date.now() < schedule.unlockAt) {
+    if (Date.now() < nextTransitionAt) {
       scheduleIncomingMessageRefresh(type);
       return;
     }
@@ -972,25 +1058,30 @@ function updateAnniversaryCurrentWish() {
   const locked = document.getElementById("anniversaryLocked");
   const surprise = document.getElementById("anniversarySurprise");
   if (!locked || !surprise) return;
-  const now = Date.now();
-  const unlocked = context.incomingAnniversaryMessages
-    .filter((item) => item.unlockAt <= now)
-    .sort((a, b) => b.unlockAt - a.unlockAt)[0];
 
-  if (!unlocked) {
-    locked.classList.remove("hidden");
-    surprise.classList.add("hidden");
-    const lockCopy = document.getElementById("anniversaryLockCopy");
-    if (lockCopy) {
-      lockCopy.textContent = "Any anniversary wish from your person will appear here at midnight on the occasion.";
+  const currentWish = getCurrentOccasionWish("anniversary");
+  if (currentWish) {
+    locked.classList.add("hidden");
+    surprise.classList.remove("hidden");
+    document.getElementById("anniversaryWishTitle").textContent = currentWish.title || "Happy Anniversary, my love";
+    document.getElementById("anniversaryWishText").textContent = currentWish.body;
+    const windowCopy = document.getElementById("anniversaryCurrentWishWindow");
+    if (windowCopy) {
+      const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
+      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight Sri Lanka time, then it moves into your history below.`;
     }
     return;
   }
 
-  locked.classList.add("hidden");
-  surprise.classList.remove("hidden");
-  document.getElementById("anniversaryWishTitle").textContent = unlocked.title || "Happy Anniversary, my love";
-  document.getElementById("anniversaryWishText").textContent = unlocked.body;
+  const schedule = getNextAnniversarySchedule();
+  const title = locked.querySelector("h2");
+  const copy = document.getElementById("anniversaryLockCopy");
+  if (title) title.textContent = "Your Next Anniversary Wish Is Locked";
+  if (copy) {
+    copy.textContent = `Next up: ${schedule.label}. Any wish for this anniversary opens here at 12:00 AM Sri Lanka time. Opened wishes stay in your history below.`;
+  }
+  locked.classList.remove("hidden");
+  surprise.classList.add("hidden");
 }
 
 function setupAnniversaryPage() {
@@ -1000,7 +1091,6 @@ function setupAnniversaryPage() {
   renderIncomingMessageShelf("anniversary");
   scheduleIncomingMessageRefresh("anniversary");
   setInterval(updateAnniversaryCountdown, 1000);
-  setInterval(updateAnniversaryCurrentWish, 1000);
 }
 
 function renderPhotoManager() {
@@ -1380,6 +1470,7 @@ async function initializeProtectedPage(user) {
   if (document.getElementById("homeBirthdayCount")) setInterval(updateHomeBirthdayCountdown, 1000);
   if (document.getElementById("birthdayMessageShelf")) {
     renderIncomingMessageShelf("birthday");
+    updateBirthdayLockedCard();
     scheduleIncomingMessageRefresh("birthday");
   }
   setupAnniversaryPage();
