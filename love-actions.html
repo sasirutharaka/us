@@ -165,27 +165,25 @@
       <h3>Love History</h3>
       <div class="history-shell">
         <div class="history-view-toggle" role="group" aria-label="History view">
-          <button id="historyDayViewBtn" class="btn btn-secondary is-active" type="button" aria-pressed="true">Day</button>
+          <button id="historyWeekViewBtn" class="btn btn-secondary is-active" type="button" aria-pressed="true">Week</button>
           <button id="historyMonthViewBtn" class="btn btn-secondary" type="button" aria-pressed="false">Month</button>
         </div>
 
-        <div id="historyDayView">
+        <div id="historyWeekView">
           <div class="history-nav">
-            <button id="historyPrevBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Previous day">
+            <button id="historyPrevBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Previous week">
               &#10094;
             </button>
             <button id="historyTodayBtn" class="btn btn-primary history-nav-btn today-btn" type="button">
-              Today
+              This week
             </button>
-            <div id="historyDateLabel" class="history-date-label">Today</div>
-            <button id="historyNextBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Next day">
+            <div id="historyDateLabel" class="history-date-label">This week</div>
+            <button id="historyNextBtn" class="btn btn-secondary history-nav-btn" type="button" aria-label="Next week">
               &#10095;
             </button>
           </div>
 
-          <div id="historyList" class="history-list">
-            <div class="history-empty">No love actions yet.</div>
-          </div>
+          <div id="historyWeekList" class="history-week-list"></div>
         </div>
 
         <div id="historyMonthView" class="hidden">

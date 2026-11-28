@@ -1055,7 +1055,8 @@ audio {
   font-size: 1.15rem;
 }
 
-.history-month-list {
+.history-month-list,
+.history-week-list {
   display: grid;
   gap: 0.65rem;
   max-height: min(48vh, 28rem);
@@ -1700,7 +1701,8 @@ body.history-modal-open #historyModal {
     gap: 0.6rem;
   }
 
-  .history-month-list {
+  .history-month-list,
+  .history-week-list {
     max-height: 48vh;
   }
 

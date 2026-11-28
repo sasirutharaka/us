@@ -109,15 +109,15 @@ const notificationText = document.getElementById("notificationText");
 const openHistoryBtn = document.getElementById("openHistoryBtn");
 const historyModal = document.getElementById("historyModal");
 const closeHistoryModal = document.getElementById("closeHistoryModal");
-const historyList = document.getElementById("historyList");
+const historyWeekList = document.getElementById("historyWeekList");
 
 const historyPrevBtn = document.getElementById("historyPrevBtn");
 const historyNextBtn = document.getElementById("historyNextBtn");
 const historyTodayBtn = document.getElementById("historyTodayBtn");
 const historyDateLabel = document.getElementById("historyDateLabel");
-const historyDayView = document.getElementById("historyDayView");
+const historyWeekView = document.getElementById("historyWeekView");
 const historyMonthView = document.getElementById("historyMonthView");
-const historyDayViewBtn = document.getElementById("historyDayViewBtn");
+const historyWeekViewBtn = document.getElementById("historyWeekViewBtn");
 const historyMonthViewBtn = document.getElementById("historyMonthViewBtn");
 const historyYearSelect = document.getElementById("historyYearSelect");
 const historyMonthSelect = document.getElementById("historyMonthSelect");
@@ -637,7 +637,18 @@ function renderHistoryDateLabel() {
     return;
   }
 
-  setText(historyDateLabel, getHistoryDateLabel(startOfDay(selectedHistoryDate)));
+  const start = getStartOfHistoryWeek(selectedHistoryDate);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const startLabel = start.toLocaleDateString("en-LK", { month: "short", day: "numeric" });
+  const endLabel = end.toLocaleDateString("en-LK", { month: "short", day: "numeric", year: "numeric" });
+  setText(historyDateLabel, `${startLabel} – ${endLabel}`);
+}
+
+function getStartOfHistoryWeek(date) {
+  const start = startOfDay(date);
+  const daysSinceMonday = (start.getDay() + 6) % 7;
+  start.setDate(start.getDate() - daysSinceMonday);
+  return start;
 }
 
 function renderHistoryDateSelectors() {
@@ -700,6 +711,70 @@ function createHistoryEntry(item) {
   return entry;
 }
 
+function renderHistoryCalendarDay(date, parent, allowOpenWeek = false) {
+  const today = startOfDay(new Date());
+  const isFuture = startOfDay(date) > today;
+  const card = document.createElement("article");
+  card.className = "history-month-day";
+
+  const dateHeading = allowOpenWeek ? document.createElement("button") : document.createElement("div");
+  if (allowOpenWeek) {
+    dateHeading.type = "button";
+    dateHeading.className = "history-month-date";
+    dateHeading.dataset.historyDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    dateHeading.disabled = isFuture;
+  } else {
+    dateHeading.className = "history-month-date history-week-date";
+  }
+
+  const dateText = document.createElement("span");
+  dateText.textContent = date.toLocaleDateString("en-LK", { weekday: "long", month: "long", day: "numeric" });
+  dateHeading.appendChild(dateText);
+  if (allowOpenWeek) {
+    const openText = document.createElement("span");
+    openText.className = "history-open-day-label";
+    openText.textContent = isFuture ? "Upcoming" : "View week →";
+    dateHeading.appendChild(openText);
+  }
+  card.appendChild(dateHeading);
+
+  const actions = allHistoryItems
+    .filter((item) => sameDay(new Date(item.timestamp), date))
+    .sort((a, b) => b.timestamp - a.timestamp);
+  if (!actions.length) {
+    const empty = document.createElement("p");
+    empty.className = "history-month-empty";
+    empty.textContent = isFuture ? "No actions yet." : "No love actions on this day.";
+    card.appendChild(empty);
+  } else {
+    const entries = document.createElement("div");
+    entries.className = "history-month-entries";
+    actions.forEach((item) => entries.appendChild(createHistoryEntry(item)));
+    card.appendChild(entries);
+  }
+  parent.appendChild(card);
+}
+
+function renderHistoryWeekView() {
+  if (!historyWeekList) return;
+  renderHistoryDateLabel();
+  historyWeekList.replaceChildren();
+  const start = getStartOfHistoryWeek(selectedHistoryDate);
+  for (let offset = 0; offset < 7; offset += 1) {
+    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
+    renderHistoryCalendarDay(date, historyWeekList);
+  }
+
+  const currentWeek = getStartOfHistoryWeek(new Date());
+  const selectedWeek = getStartOfHistoryWeek(selectedHistoryDate);
+  const nextDisabled = selectedWeek >= currentWeek;
+  if (historyNextBtn) {
+    historyNextBtn.disabled = nextDisabled;
+    historyNextBtn.style.opacity = nextDisabled ? "0.5" : "1";
+    historyNextBtn.style.cursor = nextDisabled ? "not-allowed" : "pointer";
+  }
+}
+
 function renderHistoryMonthView() {
   if (!historyMonthList || !historyMonthLabel) return;
 
@@ -710,148 +785,66 @@ function renderHistoryMonthView() {
   historyMonthList.replaceChildren();
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = startOfDay(new Date());
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(year, month, day);
-    const card = document.createElement("article");
-    card.className = "history-month-day";
-
-    const dateButton = document.createElement("button");
-    dateButton.type = "button";
-    dateButton.className = "history-month-date";
-    dateButton.dataset.historyDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    dateButton.disabled = startOfDay(date) > today;
-
-    const dateText = document.createElement("span");
-    dateText.textContent = date.toLocaleDateString("en-LK", { weekday: "long", month: "long", day: "numeric" });
-    const openText = document.createElement("span");
-    openText.className = "history-open-day-label";
-    openText.textContent = dateButton.disabled ? "Upcoming" : "View day →";
-    dateButton.append(dateText, openText);
-    card.appendChild(dateButton);
-
-    const actions = allHistoryItems
-      .filter((item) => sameDay(new Date(item.timestamp), date))
-      .sort((a, b) => b.timestamp - a.timestamp);
-    if (!actions.length) {
-      const empty = document.createElement("p");
-      empty.className = "history-month-empty";
-      empty.textContent = dateButton.disabled ? "No actions yet." : "No love actions on this day.";
-      card.appendChild(empty);
-    } else {
-      const entries = document.createElement("div");
-      entries.className = "history-month-entries";
-      actions.forEach((item) => entries.appendChild(createHistoryEntry(item)));
-      card.appendChild(entries);
-    }
-    historyMonthList.appendChild(card);
+    renderHistoryCalendarDay(date, historyMonthList, true);
   }
 }
 
 function setHistoryView(view) {
   historyView = view;
   const isMonth = view === "month";
-  historyDayView?.classList.toggle("hidden", isMonth);
+  historyWeekView?.classList.toggle("hidden", isMonth);
   historyMonthView?.classList.toggle("hidden", !isMonth);
-  historyDayViewBtn?.classList.toggle("is-active", !isMonth);
+  historyWeekViewBtn?.classList.toggle("is-active", !isMonth);
   historyMonthViewBtn?.classList.toggle("is-active", isMonth);
-  historyDayViewBtn?.setAttribute("aria-pressed", String(!isMonth));
+  historyWeekViewBtn?.setAttribute("aria-pressed", String(!isMonth));
   historyMonthViewBtn?.setAttribute("aria-pressed", String(isMonth));
 
   if (isMonth) {
     selectedHistoryMonth = new Date(selectedHistoryDate.getFullYear(), selectedHistoryDate.getMonth(), 1);
     renderHistoryMonthView();
   } else {
-    renderHistoryForSelectedDate();
+    renderHistoryWeekView();
   }
 }
 
 function openHistoryDate(dateKey) {
   const [year, month, day] = dateKey.split("-").map(Number);
   selectedHistoryDate = startOfDay(new Date(year, month - 1, day));
-  setHistoryView("day");
-}
-
-function renderHistoryForSelectedDate() {
-  if (!historyList) {
-    return;
-  }
-
-  renderHistoryDateLabel();
-
-  if (!allHistoryItems.length) {
-    historyList.innerHTML = `<div class="history-empty">No love actions yet.</div>`;
-  } else {
-    const selectedDay = startOfDay(selectedHistoryDate);
-
-    const filtered = allHistoryItems
-      .filter((item) => sameDay(new Date(item.timestamp), selectedDay))
-      .sort((a, b) => b.timestamp - a.timestamp);
-
-    if (!filtered.length) {
-      historyList.innerHTML = `<div class="history-empty">No love actions on this day.</div>`;
-    } else {
-      historyList.innerHTML = "";
-
-      filtered.forEach((item) => {
-        const div = document.createElement("div");
-        div.className = "history-item";
-        div.innerHTML = `
-          <div class="history-title">${item.from} ${getHistoryLabel(item.action)}</div>
-          <div class="history-time">${formatOnlyTime(item.timestamp)}</div>
-        `;
-        historyList.appendChild(div);
-      });
-    }
-  }
-
-  if (historyNextBtn) {
-    const today = startOfDay(new Date());
-    const selectedDay = startOfDay(selectedHistoryDate);
-    historyNextBtn.disabled = selectedDay >= today;
-    historyNextBtn.style.opacity = historyNextBtn.disabled ? "0.5" : "1";
-    historyNextBtn.style.cursor = historyNextBtn.disabled ? "not-allowed" : "pointer";
-  }
+  setHistoryView("week");
 }
 
 function goToPreviousHistoryDate() {
-  if (!historyList) {
-    return;
-  }
+  if (!historyWeekList) return;
 
   selectedHistoryDate = new Date(
     selectedHistoryDate.getFullYear(),
     selectedHistoryDate.getMonth(),
-    selectedHistoryDate.getDate() - 1
+    selectedHistoryDate.getDate() - 7
   );
-  renderHistoryForSelectedDate();
+  renderHistoryWeekView();
 }
 
 function goToNextHistoryDate() {
-  if (!historyList) {
-    return;
-  }
-
-  const today = startOfDay(new Date());
+  if (!historyWeekList) return;
   const nextDate = new Date(
     selectedHistoryDate.getFullYear(),
     selectedHistoryDate.getMonth(),
-    selectedHistoryDate.getDate() + 1
+    selectedHistoryDate.getDate() + 7
   );
 
-  if (nextDate <= today) {
+  if (getStartOfHistoryWeek(nextDate) <= getStartOfHistoryWeek(new Date())) {
     selectedHistoryDate = nextDate;
-    renderHistoryForSelectedDate();
+    renderHistoryWeekView();
   }
 }
 
 function goToTodayHistory() {
-  if (!historyList) {
-    return;
-  }
+  if (!historyWeekList) return;
 
   selectedHistoryDate = startOfDay(new Date());
-  renderHistoryForSelectedDate();
+  renderHistoryWeekView();
 }
 
 function openHistoryModalPanel() {
@@ -864,7 +857,7 @@ function openHistoryModalPanel() {
   historyModal.classList.remove("hidden");
   historyModal.setAttribute("aria-hidden", "false");
   if (historyView === "month") renderHistoryMonthView();
-  else renderHistoryForSelectedDate();
+  else renderHistoryWeekView();
 }
 
 function closeHistoryModalPanel() {
@@ -1137,7 +1130,7 @@ function setupFirebase() {
   const needsFirebase = Boolean(
     actionButtons.length ||
     firebaseStatus ||
-    historyList ||
+    historyWeekList ||
     liveNotification ||
     countWantHug ||
     countWantKiss ||
@@ -1179,7 +1172,7 @@ function setupFirebase() {
     allHistoryItems = Object.entries(data).map(([id, value]) => ({ id, ...value }));
 
     if (historyView === "month") renderHistoryMonthView();
-    else renderHistoryForSelectedDate();
+    else renderHistoryWeekView();
 
     const sorted = [...allHistoryItems].sort((a, b) => b.timestamp - a.timestamp);
     if (!sorted.length) {
@@ -1320,7 +1313,7 @@ function setupEventListeners() {
     historyTodayBtn.addEventListener("click", goToTodayHistory);
   }
 
-  historyDayViewBtn?.addEventListener("click", () => setHistoryView("day"));
+  historyWeekViewBtn?.addEventListener("click", () => setHistoryView("week"));
   historyMonthViewBtn?.addEventListener("click", () => setHistoryView("month"));
   historyYearSelect?.addEventListener("change", selectHistoryMonthOrYear);
   historyMonthSelect?.addEventListener("change", selectHistoryMonthOrYear);
@@ -1418,7 +1411,7 @@ function init() {
   updateAnniversaryCounter();
   updateBirthdayCounter();
   updateCurrentBirthdayWish();
-  renderHistoryForSelectedDate();
+  renderHistoryWeekView();
   setupEventListeners();
   setupFirebase();
 
