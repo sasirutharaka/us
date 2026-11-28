@@ -1,13 +1,13 @@
 # Sasiru + Menuri
 
-A private, phone-first site for two linked accounts. Each person has their own profile, birthday countdown, and featured photos. Each person writes the birthday messages shown in their partner's profile. Shared photos are resized on the device and stored in Firebase Realtime Database; this version does not use Firebase Storage or Neon.
+A private, phone-first site for two linked accounts. Each person has a birthday countdown and featured photos. Birthday and anniversary wishes unlock on the matching occasion and stay on the recipient's page. Shared photos are resized on the device and stored in Firebase Realtime Database; this version does not use Firebase Storage or Neon.
 
 ## Connect the existing Firebase project
 
 The site already contains the public web configuration for Firebase project `babe-212c0`. Keep that web config in the site; it identifies the project and is protected by Firebase Authentication and the database rules below.
 
 1. In Firebase Console, open **Authentication → Sign-in method** and enable **Email/Password**. Under **Authentication → Settings → Authorized domains**, make sure `sasirutharaka.github.io` and `localhost` are listed.
-2. In **Realtime Database → Rules**, replace the rules with the contents of [`database.rules.json`](database.rules.json) and publish them. The rules allow only the two linked accounts to use the private site data; each person can edit their own profile and birthday messages for their partner.
+2. In **Realtime Database → Rules**, replace the rules with the contents of [`database.rules.json`](database.rules.json) and publish them. The rules allow only the two linked accounts to use the private site data, keep each scheduled wish hidden from its recipient until its unlock time, and stop changes after that time.
 3. Create the two accounts under **Authentication → Users → Add user**. The site is sign-in only; it has no public account-creation form. Use each account's email address and password to sign in.
 4. In **Authentication → Users**, copy the User UID for each account. In **Realtime Database → Data**, add this structure, replacing the two UID placeholders:
 
@@ -40,11 +40,11 @@ The site already contains the public web configuration for Firebase project `bab
    }
    ```
 
-5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for each birthday countdown and upcoming-birthday choices. Sign in to write, edit, or delete birthday messages for the other person, add photos, and choose up to three favorites for your home page.
+5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for birthday countdowns and automatically schedules the next birthday message. Anniversary dates follow March 1, 2025. All scheduled messages unlock at 12:00 AM Sri Lanka time. Sign in to write, edit, or delete upcoming messages, add photos, and choose up to three favorites for your home page.
 
 ## Account management
 
-The website is for the two linked accounts and does not show sign-up or password-reset links. Manage both accounts directly in Firebase Authentication.
+The website is for the two linked accounts and does not show sign-up or password-reset links. Manage both accounts directly in Firebase Authentication. Upcoming birthday and anniversary wishes are editable until their unlock time. Once they unlock, they remain on the recipient's Birthday or Anniversary page and are read-only.
 
 ## Photos and privacy
 

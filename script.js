@@ -26,6 +26,11 @@ const firebaseConfig = {
   measurementId: "G-0CG20H2P01"
 };
 
+const relationshipStartDate = "2025-03-01";
+const coupleTimeZone = "Asia/Colombo";
+const coupleMidnightOffset = "+05:30";
+window.coupleRelationshipStartDate = relationshipStartDate;
+
 const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
 const db = getDatabase(firebaseApp);
@@ -40,6 +45,7 @@ const placeholderPhoto = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
 let context = null;
 let authRequestInProgress = false;
 let legacyLoaded = false;
+let savedMessageRefreshTimer = null;
 
 function setMessage(element, message, isError = false) {
   if (!element) return;
@@ -133,10 +139,21 @@ function asList(value) {
   return value && typeof value === "object" ? Object.entries(value).map(([key, item]) => ({ id: key, ...item })) : [];
 }
 
-function normalizeMessages(value) {
+function normalizeMessages(value, type) {
   return asList(value)
-    .filter((item) => item && item.body && item.unlockDate)
-    .map((item) => ({ ...item, text: item.body, title: item.title || "A birthday message for you" }))
+    .filter((item) => item && item.body && /^\d{4}-\d{2}-\d{2}$/.test(item.unlockDate || ""))
+    .map((item) => {
+      const parsedUnlockAt = item.unlockAt ? Number(item.unlockAt) : sharedMidnightFromDateKey(item.unlockDate);
+      return {
+        ...item,
+        type: item.messageType || type,
+        text: item.body,
+        title: item.title || "A message from your person",
+        unlockAt: parsedUnlockAt,
+        hasUnlockAt: Number.isFinite(Number(item.unlockAt)) && Number(item.unlockAt) > 0
+      };
+    })
+    .filter((item) => Number.isFinite(item.unlockAt))
     .sort((a, b) => String(a.unlockDate).localeCompare(String(b.unlockDate)));
 }
 
@@ -151,6 +168,43 @@ async function readProfile(uid, displayName, createIfMissing = true) {
   return emptyProfile;
 }
 
+async function readUnlockedMilestoneMessages(collection, editorUid, recipientUid, type, birthday) {
+  const currentYear = Number(getCoupleDateParts(new Date()).year);
+  let firstYear;
+  let month;
+  let day;
+
+  if (type === "birthday") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday || "")) return [];
+    [firstYear, month, day] = birthday.split("-").map(Number);
+  } else {
+    [firstYear, month, day] = relationshipStartDate.split("-").map(Number);
+  }
+
+  const now = Date.now();
+  const dateKeys = [];
+  for (let year = firstYear; year <= currentYear; year += 1) {
+    const occasion = birthdayDateInYear(year, month, day);
+    if (occasion.getTime() <= now) dateKeys.push(dateToLocalIso(occasion));
+  }
+
+  const results = await Promise.allSettled(dateKeys.map((date) =>
+    get(ref(db, `${collection}/${editorUid}/${recipientUid}/${date}`))
+  ));
+  const readFailure = results.find((result) => result.status === "rejected" && !isPermissionDenied(result.reason));
+  if (readFailure) throw readFailure.reason;
+  return results.flatMap((result) =>
+    result.status === "fulfilled" && result.value.exists()
+      ? normalizeMessages({ [result.value.key]: result.value.val() }, type)
+      : []
+  );
+}
+
+function isPermissionDenied(error) {
+  const details = `${error?.code || ""} ${error?.message || ""}`.toLowerCase();
+  return details.includes("permission_denied") || details.includes("permission denied");
+}
+
 function normalizeIdList(value) {
   if (Array.isArray(value)) return value.filter(Boolean);
   if (value && typeof value === "object") return Object.values(value).filter(Boolean);
@@ -162,7 +216,8 @@ async function loadContext(user) {
   if (!pair) return null;
 
   const { member, partner } = pair;
-  const needsIncomingMessages = Boolean(document.getElementById("menuri-days") || document.getElementById("birthdayArchiveList"));
+  const needsBirthdayMessages = Boolean(document.getElementById("menuri-days") || document.getElementById("birthdayMessageShelf"));
+  const needsAnniversaryMessages = Boolean(document.getElementById("anniversaryMessageShelf"));
   const needsOutgoingMessages = Boolean(document.getElementById("birthdayMessageForm"));
   const needsPartnerProfile = needsOutgoingMessages;
   const needsMemories = Boolean(
@@ -171,13 +226,19 @@ async function loadContext(user) {
     document.getElementById("featuredMemories") ||
     document.getElementById("puzzle")
   );
-  const [profile, partnerProfile, incomingMessagesSnapshot, outgoingMessagesSnapshot, memoriesSnapshot] = await Promise.all([
-    readProfile(user.uid, member.profileName),
+  const profile = await readProfile(user.uid, member.profileName);
+  const [partnerProfile, incomingBirthdayMessages, outgoingBirthdaySnapshot, incomingAnniversaryMessages, outgoingAnniversarySnapshot, memoriesSnapshot] = await Promise.all([
     needsPartnerProfile
       ? readProfile(member.partnerUid, partner.profileName, false)
       : Promise.resolve({ displayName: partner.profileName, birthday: "", featuredPhotoIds: [] }),
-    needsIncomingMessages ? get(ref(db, `birthdayMessages/${member.partnerUid}/${user.uid}`)) : Promise.resolve(null),
+    needsBirthdayMessages
+      ? readUnlockedMilestoneMessages("birthdayMessages", member.partnerUid, user.uid, "birthday", profile.birthday)
+      : Promise.resolve([]),
     needsOutgoingMessages ? get(ref(db, `birthdayMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
+    needsAnniversaryMessages
+      ? readUnlockedMilestoneMessages("anniversaryMessages", member.partnerUid, user.uid, "anniversary")
+      : Promise.resolve([]),
+    needsOutgoingMessages ? get(ref(db, `anniversaryMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
     needsMemories ? get(ref(db, "memories")) : Promise.resolve(null)
   ]);
 
@@ -190,15 +251,20 @@ async function loadContext(user) {
     partner,
     profile,
     partnerProfile,
-    incomingMessages: normalizeMessages(incomingMessagesSnapshot?.val()),
-    outgoingMessages: normalizeMessages(outgoingMessagesSnapshot?.val()),
+    incomingBirthdayMessages,
+    incomingAnniversaryMessages,
+    outgoingMessages: [
+      ...normalizeMessages(outgoingBirthdaySnapshot?.val(), "birthday"),
+      ...normalizeMessages(outgoingAnniversarySnapshot?.val(), "anniversary")
+    ],
     memories
   };
 
   localStorage.setItem("coupleSiteUser", member.profileName);
   window.coupleProfile = profile;
   window.couplePartnerProfile = partnerProfile;
-  window.coupleBirthdayMessages = context.incomingMessages;
+  window.coupleBirthdayMessages = context.incomingBirthdayMessages;
+  window.coupleAnniversaryMessages = context.incomingAnniversaryMessages;
   window.coupleGalleryImages = memories.map((item) => item.thumbnailData);
   document.querySelectorAll("#navProfileName").forEach((element) => {
     element.textContent = profile.displayName || member.profileName;
@@ -210,28 +276,39 @@ async function loadContext(user) {
   return context;
 }
 
+function getCoupleDateParts(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: coupleTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map(({ type, value }) => [type, value]));
+}
+
 function dateToLocalIso(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const { year, month, day } = getCoupleDateParts(date);
+  return `${year}-${month}-${day}`;
 }
 
 function birthdayDateInYear(year, month, day) {
-  const lastDay = new Date(year, month, 0).getDate();
-  return new Date(year, month - 1, Math.min(day, lastDay));
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const date = `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+  return new Date(`${date}T00:00:00${coupleMidnightOffset}`);
 }
 
-function getUpcomingBirthdays(birthday, count = 12) {
-  if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return [];
-  const [birthYear, month, day] = birthday.split("-").map(Number);
-  const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  let firstYear = today.getFullYear();
-  if (birthdayDateInYear(firstYear, month, day) < todayStart) firstYear += 1;
+function sharedMidnightFromDateKey(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return Number.NaN;
+  const [year, month, day] = date.split("-").map(Number);
+  return birthdayDateInYear(year, month, day).getTime();
+}
 
-  return Array.from({ length: count }, (_, index) => {
-    const year = firstYear + index;
-    const date = birthdayDateInYear(year, month, day);
-    return { date: dateToLocalIso(date), age: year - birthYear };
-  });
+function nextDateForMonthDay(month, day) {
+  const now = new Date();
+  const today = getCoupleDateParts(now);
+  let date = birthdayDateInYear(Number(today.year), month, day);
+  if (date.getTime() <= now.getTime()) date = birthdayDateInYear(Number(today.year) + 1, month, day);
+  return date;
 }
 
 function birthdayOrdinal(age) {
@@ -243,61 +320,84 @@ function birthdayOrdinal(age) {
 }
 
 function displayDate(date) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-LK", {
+  return new Date(`${date}T00:00:00${coupleMidnightOffset}`).toLocaleDateString("en-LK", {
     year: "numeric",
     month: "long",
-    day: "numeric"
+    day: "numeric",
+    timeZone: coupleTimeZone
   });
 }
 
-function birthdayMessageLabel(date) {
-  const birthday = context.partnerProfile.birthday || "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(birthday) && date.slice(5) === birthday.slice(5)) {
+function getNextBirthdaySchedule(birthday) {
+  if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return null;
+  const [birthYear, month, day] = birthday.split("-").map(Number);
+  const date = nextDateForMonthDay(month, day);
+  const dateValue = dateToLocalIso(date);
+  const age = Number(dateValue.slice(0, 4)) - birthYear;
+  return {
+    type: "birthday",
+    date: dateValue,
+    unlockAt: date.getTime(),
+    label: `${birthdayOrdinal(age)} birthday · ${displayDate(dateValue)}`
+  };
+}
+
+function getNextAnniversarySchedule() {
+  const [startYear, month, day] = relationshipStartDate.split("-").map(Number);
+  const date = nextDateForMonthDay(month, day);
+  const dateValue = dateToLocalIso(date);
+  const anniversaryNumber = Number(dateValue.slice(0, 4)) - startYear;
+  return {
+    type: "anniversary",
+    date: dateValue,
+    unlockAt: date.getTime(),
+    label: `${birthdayOrdinal(anniversaryNumber)} anniversary · ${displayDate(dateValue)}`
+  };
+}
+
+function getNextMessageSchedule(type) {
+  if (type === "anniversary") return getNextAnniversarySchedule();
+  return getNextBirthdaySchedule(context.partnerProfile.birthday);
+}
+
+function messageMilestoneLabel(type, date, birthday = context.partnerProfile.birthday) {
+  if (type === "birthday" && /^\d{4}-\d{2}-\d{2}$/.test(birthday || "") && date.slice(5) === birthday.slice(5)) {
     const age = Number(date.slice(0, 4)) - Number(birthday.slice(0, 4));
     if (age > 0) return `${birthdayOrdinal(age)} birthday · ${displayDate(date)}`;
   }
-  return `Birthday message · ${displayDate(date)}`;
+  if (type === "anniversary") {
+    const anniversaryNumber = Number(date.slice(0, 4)) - Number(relationshipStartDate.slice(0, 4));
+    if (anniversaryNumber > 0) return `${birthdayOrdinal(anniversaryNumber)} anniversary · ${displayDate(date)}`;
+  }
+  return `${type === "anniversary" ? "Anniversary" : "Birthday"} · ${displayDate(date)}`;
 }
 
-function populateBirthdayOptions(selectedDate = "") {
-  const select = document.getElementById("birthdayMessageBirthdayInput");
-  const hint = document.getElementById("birthdayMessageBirthdayHint");
-  if (!select) return;
+function updateMessageSchedulePreview() {
+  const typeSelect = document.getElementById("birthdayMessageTypeInput");
+  const preview = document.getElementById("birthdayMessageSchedulePreview");
+  const hint = document.getElementById("birthdayMessageScheduleHint");
+  const form = document.getElementById("birthdayMessageForm");
+  if (!typeSelect || !preview || !form) return null;
 
-  const partnerName = context.partnerProfile.displayName || context.partner.profileName || context.member.partnerName || "your person";
-  const options = getUpcomingBirthdays(context.partnerProfile.birthday);
-  select.replaceChildren();
+  const type = typeSelect.value;
+  const schedule = getNextMessageSchedule(type);
+  form.dataset.scheduledType = type;
+  form.dataset.scheduledDate = schedule?.date || "";
+  form.dataset.scheduledAt = schedule?.unlockAt ? String(schedule.unlockAt) : "";
 
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.disabled = true;
-  placeholder.textContent = options.length || selectedDate
-    ? "Choose a birthday"
-    : `Set ${partnerName}'s birthday first`;
-  select.appendChild(placeholder);
-
-  if (selectedDate && !options.some((option) => option.date === selectedDate)) {
-    const savedOption = document.createElement("option");
-    savedOption.value = selectedDate;
-    savedOption.textContent = `Saved message · ${displayDate(selectedDate)}`;
-    select.appendChild(savedOption);
+  if (!schedule) {
+    preview.textContent = "Set your person's birthday before scheduling this message.";
+    if (hint) hint.textContent = "The message will unlock automatically at midnight Sri Lanka time on their birthday.";
+    return null;
   }
 
-  options.forEach(({ date, age }) => {
-    const option = document.createElement("option");
-    option.value = date;
-    option.textContent = `${birthdayOrdinal(age)} birthday · ${displayDate(date)}`;
-    select.appendChild(option);
-  });
-
-  const hasBirthday = options.length > 0;
-  select.disabled = !hasBirthday && !selectedDate;
-  select.value = selectedDate || options[0]?.date || "";
+  preview.textContent = schedule.label;
   if (hint) {
-    hint.textContent = hasBirthday
-      ? `These dates follow ${partnerName}'s birthday in their profile.`
-      : `Set ${partnerName}'s birthday before scheduling a new message.`;
+    hint.textContent = type === "anniversary"
+      ? "This uses your next anniversary and unlocks at 12:00 AM Sri Lanka time."
+      : "This uses their next birthday and unlocks at 12:00 AM Sri Lanka time.";
   }
+  return schedule;
 }
 
 function updateHomeBirthdayCountdown() {
@@ -311,18 +411,17 @@ function updateHomeBirthdayCountdown() {
     return;
   }
 
-  const [, month, day] = birthday.split("-").map(Number);
-  const now = new Date();
-  let target = new Date(now.getFullYear(), month - 1, day);
-  if (target <= now) target = new Date(now.getFullYear() + 1, month - 1, day);
-  const remaining = Math.max(0, target.getTime() - now.getTime());
+  const schedule = getNextBirthdaySchedule(birthday);
+  if (!schedule) return;
+  const now = Date.now();
+  const remaining = Math.max(0, schedule.unlockAt - now);
   const totalSeconds = Math.floor(remaining / 1000);
   document.getElementById("homeBirthdayDays").textContent = Math.floor(totalSeconds / 86400);
   document.getElementById("homeBirthdayHours").textContent = String(Math.floor((totalSeconds % 86400) / 3600)).padStart(2, "0");
   document.getElementById("homeBirthdayMinutes").textContent = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
   document.getElementById("homeBirthdaySeconds").textContent = String(totalSeconds % 60).padStart(2, "0");
   countGrid.classList.remove("hidden");
-  label.textContent = `Counting down to ${target.toLocaleDateString("en-LK", { year: "numeric", month: "long", day: "numeric" })}.`;
+  label.textContent = `Counting down to ${displayDate(schedule.date)}.`;
 }
 
 function makePhotoCard(memory, options = {}) {
@@ -498,56 +597,102 @@ async function saveBirthdayMessage(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const message = document.getElementById("birthdayMessageSaveMessage");
-  const title = document.getElementById("birthdayMessageTitleInput").value.trim() || "Happy Birthday, my love";
+  const type = document.getElementById("birthdayMessageTypeInput").value;
+  const schedule = getNextMessageSchedule(type);
+  const title = document.getElementById("birthdayMessageTitleInput").value.trim() || (type === "anniversary" ? "Happy Anniversary, my love" : "Happy Birthday, my love");
   const body = document.getElementById("birthdayMessageBodyInput").value.trim();
-  const unlockDate = document.getElementById("birthdayMessageBirthdayInput").value;
+  const unlockDate = schedule?.date || "";
+  const unlockAt = schedule?.unlockAt || 0;
+  const editingType = form.dataset.editingType || "";
   const editingDate = form.dataset.editingDate || "";
   if (!body || !unlockDate) {
-    setMessage(message, "Write a message and choose one of their birthdays.", true);
+    setMessage(message, body ? "Set your person's birthday before scheduling a birthday message." : "Write a message first.", true);
     return;
   }
 
-  const targetMessage = context.outgoingMessages.find((item) => item.unlockDate === unlockDate);
-  if (targetMessage && targetMessage.unlockDate !== editingDate) {
-    const shouldReplace = window.confirm(`A message already exists for ${birthdayMessageLabel(unlockDate)}. Replace it?`);
+  const targetMessage = context.outgoingMessages.find((item) => item.type === type && item.unlockDate === unlockDate);
+  if (targetMessage && (targetMessage.type !== editingType || targetMessage.unlockDate !== editingDate)) {
+    const shouldReplace = window.confirm(`A message already exists for ${schedule.label}. Replace it?`);
     if (!shouldReplace) return;
   }
 
-  const recipientPath = `birthdayMessages/${context.user.uid}/${context.member.partnerUid}`;
+  const collection = type === "anniversary" ? "anniversaryMessages" : "birthdayMessages";
+  const recipientPath = `${collection}/${context.user.uid}/${context.member.partnerUid}`;
   const record = {
     editorUid: context.user.uid,
     recipientUid: context.member.partnerUid,
+    messageType: type,
     title,
     body,
     unlockDate,
+    unlockAt,
     updatedAt: Date.now()
   };
 
   setBusy(form, true);
   try {
     const changes = { [unlockDate]: record };
-    if (editingDate && editingDate !== unlockDate) changes[editingDate] = null;
+    if (editingType === type && editingDate && editingDate !== unlockDate) changes[editingDate] = null;
     await update(ref(db, recipientPath), changes);
-    const snapshot = await get(ref(db, recipientPath));
-    context.outgoingMessages = normalizeMessages(snapshot.val());
+    await refreshOutgoingMessages();
     renderSavedBirthdayMessages();
+    scheduleSavedMessageRefresh();
     resetBirthdayMessageForm();
-    setMessage(message, `Saved for ${birthdayMessageLabel(unlockDate)}.`);
+    setMessage(message, `Saved for ${schedule.label}. It will unlock at 12:00 AM Sri Lanka time.`);
   } catch (error) {
     console.error("Could not save birthday message", error);
     setMessage(message, "Could not save that message. Check the database setup and try again.", true);
   } finally {
     setBusy(form, false);
+    if (form.dataset.editingDate) document.getElementById("birthdayMessageTypeInput").disabled = true;
   }
+}
+
+async function refreshOutgoingMessages() {
+  const [birthdaySnapshot, anniversarySnapshot] = await Promise.all([
+    get(ref(db, `birthdayMessages/${context.user.uid}/${context.member.partnerUid}`)),
+    get(ref(db, `anniversaryMessages/${context.user.uid}/${context.member.partnerUid}`))
+  ]);
+  context.outgoingMessages = [
+    ...normalizeMessages(birthdaySnapshot.val(), "birthday"),
+    ...normalizeMessages(anniversarySnapshot.val(), "anniversary")
+  ];
+}
+
+async function migratePendingLegacyMessages() {
+  const now = Date.now();
+  const legacyMessages = context.outgoingMessages.filter((item) => !item.hasUnlockAt && sharedMidnightFromDateKey(item.unlockDate) > now);
+  if (!legacyMessages.length) return;
+
+  await Promise.all(legacyMessages.map((item) => {
+    const unlockAt = sharedMidnightFromDateKey(item.unlockDate);
+    const collection = item.type === "anniversary" ? "anniversaryMessages" : "birthdayMessages";
+    const record = {
+      editorUid: context.user.uid,
+      recipientUid: context.member.partnerUid,
+      messageType: item.type,
+      title: item.title || (item.type === "anniversary" ? "Happy Anniversary, my love" : "Happy Birthday, my love"),
+      body: item.body,
+      unlockDate: item.unlockDate,
+      unlockAt,
+      updatedAt: now
+    };
+    return update(ref(db, `${collection}/${context.user.uid}/${context.member.partnerUid}/${item.unlockDate}`), record);
+  }));
+  await refreshOutgoingMessages();
+  renderSavedBirthdayMessages();
+  scheduleSavedMessageRefresh();
 }
 
 function resetBirthdayMessageForm() {
   const form = document.getElementById("birthdayMessageForm");
   if (!form) return;
+  form.dataset.editingType = "";
   form.dataset.editingDate = "";
   form.reset();
-  populateBirthdayOptions();
-  document.getElementById("birthdayMessageSubmit").textContent = "Save birthday message";
+  document.getElementById("birthdayMessageTypeInput").disabled = false;
+  updateMessageSchedulePreview();
+  document.getElementById("birthdayMessageSubmit").textContent = "Save message";
   document.getElementById("birthdayMessageCancelEdit").classList.add("hidden");
 }
 
@@ -557,7 +702,10 @@ function renderSavedBirthdayMessages() {
   if (!list || !empty) return;
 
   list.replaceChildren();
-  const messages = [...context.outgoingMessages].sort((a, b) => String(a.unlockDate).localeCompare(String(b.unlockDate)));
+  const now = Date.now();
+  const messages = [...context.outgoingMessages]
+    .filter((item) => item.unlockAt > now)
+    .sort((a, b) => a.unlockAt - b.unlockAt);
   empty.classList.toggle("hidden", messages.length > 0);
 
   messages.forEach((item) => {
@@ -565,11 +713,12 @@ function renderSavedBirthdayMessages() {
     card.className = "birthday-message-card";
 
     const heading = document.createElement("h4");
-    heading.textContent = item.title || "A birthday message for you";
+    heading.textContent = item.title || "A message for your person";
 
     const occasion = document.createElement("p");
     occasion.className = "birthday-message-occasion";
-    occasion.textContent = birthdayMessageLabel(item.unlockDate);
+    const typeLabel = item.type === "anniversary" ? "Anniversary" : "Birthday";
+    occasion.textContent = `${typeLabel} · ${messageMilestoneLabel(item.type, item.unlockDate)}`;
 
     const body = document.createElement("p");
     body.className = "birthday-message-preview";
@@ -578,53 +727,83 @@ function renderSavedBirthdayMessages() {
     const actions = document.createElement("div");
     actions.className = "birthday-message-actions";
 
-    const editButton = document.createElement("button");
-    editButton.type = "button";
-    editButton.className = "btn btn-secondary btn-small";
-    editButton.dataset.action = "edit";
-    editButton.dataset.messageDate = item.unlockDate;
-    editButton.textContent = "Edit message";
+    if (item.hasUnlockAt) {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "btn btn-secondary btn-small";
+      editButton.dataset.action = "edit";
+      editButton.dataset.messageKey = `${item.type}:${item.unlockDate}`;
+      editButton.textContent = "Edit message";
 
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "btn btn-danger btn-small";
-    deleteButton.dataset.action = "delete";
-    deleteButton.dataset.messageDate = item.unlockDate;
-    deleteButton.textContent = "Delete";
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "btn btn-danger btn-small";
+      deleteButton.dataset.action = "delete";
+      deleteButton.dataset.messageKey = `${item.type}:${item.unlockDate}`;
+      deleteButton.textContent = "Delete";
 
-    actions.append(editButton, deleteButton);
+      actions.append(editButton, deleteButton);
+    } else {
+      const note = document.createElement("p");
+      note.className = "small-text";
+      note.textContent = "This older message is kept as saved and cannot be edited.";
+      actions.appendChild(note);
+    }
     card.append(heading, occasion, body, actions);
     list.appendChild(card);
   });
 }
 
+function scheduleSavedMessageRefresh() {
+  clearTimeout(savedMessageRefreshTimer);
+  if (!document.getElementById("savedBirthdayMessageList")) return;
+  const now = Date.now();
+  const nextUnlock = context.outgoingMessages
+    .map((item) => item.unlockAt)
+    .filter((unlockAt) => unlockAt > now)
+    .sort((a, b) => a - b)[0];
+  if (!nextUnlock) return;
+  savedMessageRefreshTimer = setTimeout(() => {
+    renderSavedBirthdayMessages();
+    scheduleSavedMessageRefresh();
+  }, Math.min(nextUnlock - now + 100, 2_147_000_000));
+}
+
 function editBirthdayMessage(item) {
+  if (!item.hasUnlockAt || item.unlockAt <= Date.now()) return;
   const form = document.getElementById("birthdayMessageForm");
+  form.dataset.editingType = item.type;
   form.dataset.editingDate = item.unlockDate;
   document.getElementById("birthdayMessageTitleInput").value = item.title || "";
   document.getElementById("birthdayMessageBodyInput").value = item.body || "";
-  populateBirthdayOptions(item.unlockDate);
-  document.getElementById("birthdayMessageSubmit").textContent = "Update birthday message";
+  document.getElementById("birthdayMessageTypeInput").value = item.type;
+  document.getElementById("birthdayMessageTypeInput").disabled = true;
+  updateMessageSchedulePreview();
+  document.getElementById("birthdayMessageSubmit").textContent = "Update message";
   document.getElementById("birthdayMessageCancelEdit").classList.remove("hidden");
   setMessage(document.getElementById("birthdayMessageSaveMessage"), "Editing this saved message.");
   form.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 async function deleteBirthdayMessage(item) {
-  const title = item.title || "this birthday message";
-  if (!window.confirm(`Delete “${title}” for ${birthdayMessageLabel(item.unlockDate)}?`)) return;
+  if (!item.hasUnlockAt || item.unlockAt <= Date.now()) return;
+  const title = item.title || "this scheduled message";
+  if (!window.confirm(`Delete “${title}” for ${messageMilestoneLabel(item.type, item.unlockDate)}?`)) return;
 
-  const branch = `birthdayMessages/${context.user.uid}/${context.member.partnerUid}`;
+  const collection = item.type === "anniversary" ? "anniversaryMessages" : "birthdayMessages";
+  const branch = `${collection}/${context.user.uid}/${context.member.partnerUid}`;
   try {
     await remove(ref(db, `${branch}/${item.unlockDate}`));
-    context.outgoingMessages = context.outgoingMessages.filter((message) => message.unlockDate !== item.unlockDate);
+    context.outgoingMessages = context.outgoingMessages.filter((message) => message.type !== item.type || message.unlockDate !== item.unlockDate);
     renderSavedBirthdayMessages();
-    if (document.getElementById("birthdayMessageForm").dataset.editingDate === item.unlockDate) {
+    scheduleSavedMessageRefresh();
+    const form = document.getElementById("birthdayMessageForm");
+    if (form.dataset.editingType === item.type && form.dataset.editingDate === item.unlockDate) {
       resetBirthdayMessageForm();
     }
-    setMessage(document.getElementById("birthdayMessageSaveMessage"), "Birthday message deleted.");
+    setMessage(document.getElementById("birthdayMessageSaveMessage"), "Scheduled message deleted.");
   } catch (error) {
-    console.error("Could not delete birthday message", error);
+    console.error("Could not delete scheduled message", error);
     setMessage(document.getElementById("birthdayMessageSaveMessage"), "Could not delete that message. Check the database setup and try again.", true);
   }
 }
@@ -632,7 +811,8 @@ async function deleteBirthdayMessage(item) {
 function setupSavedBirthdayMessageActions(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-  const item = context.outgoingMessages.find((message) => message.unlockDate === button.dataset.messageDate);
+  const [type, date] = (button.dataset.messageKey || "").split(":");
+  const item = context.outgoingMessages.find((message) => message.type === type && message.unlockDate === date);
   if (!item) return;
   if (button.dataset.action === "edit") editBirthdayMessage(item);
   if (button.dataset.action === "delete") deleteBirthdayMessage(item);
@@ -642,9 +822,144 @@ function fillSettings() {
   const partnerName = context.partnerProfile.displayName || context.partner.profileName || context.member.partnerName || "your person";
   const recipientName = document.getElementById("birthdayMessageEditorFor");
   if (recipientName) recipientName.textContent = partnerName;
-  populateBirthdayOptions();
+  updateMessageSchedulePreview();
   renderSavedBirthdayMessages();
+  scheduleSavedMessageRefresh();
   renderPhotoManager();
+}
+
+function renderIncomingMessageShelf(type) {
+  const listId = type === "anniversary" ? "anniversaryMessageShelf" : "birthdayMessageShelf";
+  const emptyId = type === "anniversary" ? "anniversaryMessageShelfEmpty" : "birthdayMessageShelfEmpty";
+  const list = document.getElementById(listId);
+  const empty = document.getElementById(emptyId);
+  if (!list || !empty) return;
+
+  const messages = type === "anniversary" ? context.incomingAnniversaryMessages : context.incomingBirthdayMessages;
+  const now = Date.now();
+  const sorted = [...messages].sort((a, b) => a.unlockAt - b.unlockAt);
+  list.replaceChildren();
+  empty.classList.toggle("hidden", sorted.length > 0);
+
+  sorted.forEach((item) => {
+    const unlocked = item.unlockAt <= now;
+    const card = document.createElement("article");
+    card.className = "received-message-card";
+
+    const title = document.createElement("h3");
+    title.textContent = unlocked ? (item.title || "A message from your person") : `A ${type} wish is waiting`;
+
+    const date = document.createElement("p");
+    date.className = "birthday-message-occasion";
+    const referenceBirthday = type === "birthday" ? context.profile.birthday : undefined;
+    date.textContent = `${unlocked ? "Opened" : "Opens"} · ${messageMilestoneLabel(type, item.unlockDate, referenceBirthday)}`;
+
+    card.append(title, date);
+    if (unlocked) {
+      const body = document.createElement("p");
+      body.className = "received-message-body";
+      body.textContent = item.body;
+      card.appendChild(body);
+    } else {
+      const locked = document.createElement("p");
+      locked.className = "small-text";
+      locked.textContent = "This message will appear here at 12:00 AM Sri Lanka time on the occasion.";
+      card.appendChild(locked);
+    }
+    list.appendChild(card);
+  });
+}
+
+let incomingMessageRefreshTimer = null;
+
+async function refreshIncomingMilestoneMessages(type) {
+  const isAnniversary = type === "anniversary";
+  const messages = await readUnlockedMilestoneMessages(
+    isAnniversary ? "anniversaryMessages" : "birthdayMessages",
+    context.member.partnerUid,
+    context.user.uid,
+    type,
+    context.profile.birthday
+  );
+  if (isAnniversary) context.incomingAnniversaryMessages = messages;
+  else context.incomingBirthdayMessages = messages;
+  window.coupleBirthdayMessages = context.incomingBirthdayMessages;
+  window.coupleAnniversaryMessages = context.incomingAnniversaryMessages;
+  window.dispatchEvent(new Event("couple-messages-updated"));
+  renderIncomingMessageShelf(type);
+  if (isAnniversary) updateAnniversaryCurrentWish();
+}
+
+function scheduleIncomingMessageRefresh(type) {
+  clearTimeout(incomingMessageRefreshTimer);
+  const schedule = type === "anniversary"
+    ? getNextAnniversarySchedule()
+    : getNextBirthdaySchedule(context.profile.birthday);
+  if (!schedule) return;
+  const delay = schedule.unlockAt - Date.now() + 100;
+  incomingMessageRefreshTimer = setTimeout(async () => {
+    if (Date.now() < schedule.unlockAt) {
+      scheduleIncomingMessageRefresh(type);
+      return;
+    }
+    try {
+      await refreshIncomingMilestoneMessages(type);
+    } catch (error) {
+      console.error(`Could not refresh ${type} messages`, error);
+    }
+    scheduleIncomingMessageRefresh(type);
+  }, Math.min(Math.max(delay, 100), 2_147_000_000));
+}
+
+function updateAnniversaryCountdown() {
+  const schedule = getNextAnniversarySchedule();
+  const label = document.getElementById("anniversaryDateLabel");
+  if (!schedule || !label) return;
+  const totalSeconds = Math.max(0, Math.floor((schedule.unlockAt - Date.now()) / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  document.getElementById("anniversaryDays").textContent = days;
+  document.getElementById("anniversaryHours").textContent = String(hours).padStart(2, "0");
+  document.getElementById("anniversaryMinutes").textContent = String(minutes).padStart(2, "0");
+  document.getElementById("anniversarySeconds").textContent = String(seconds).padStart(2, "0");
+  label.textContent = `Counting down to ${schedule.label} at 12:00 AM Sri Lanka time.`;
+}
+
+function updateAnniversaryCurrentWish() {
+  const locked = document.getElementById("anniversaryLocked");
+  const surprise = document.getElementById("anniversarySurprise");
+  if (!locked || !surprise) return;
+  const now = Date.now();
+  const unlocked = context.incomingAnniversaryMessages
+    .filter((item) => item.unlockAt <= now)
+    .sort((a, b) => b.unlockAt - a.unlockAt)[0];
+
+  if (!unlocked) {
+    locked.classList.remove("hidden");
+    surprise.classList.add("hidden");
+    const lockCopy = document.getElementById("anniversaryLockCopy");
+    if (lockCopy) {
+      lockCopy.textContent = "Any anniversary wish from your person will appear here at midnight on the occasion.";
+    }
+    return;
+  }
+
+  locked.classList.add("hidden");
+  surprise.classList.remove("hidden");
+  document.getElementById("anniversaryWishTitle").textContent = unlocked.title || "Happy Anniversary, my love";
+  document.getElementById("anniversaryWishText").textContent = unlocked.body;
+}
+
+function setupAnniversaryPage() {
+  if (!document.getElementById("anniversaryMessageShelf")) return;
+  updateAnniversaryCountdown();
+  updateAnniversaryCurrentWish();
+  renderIncomingMessageShelf("anniversary");
+  scheduleIncomingMessageRefresh("anniversary");
+  setInterval(updateAnniversaryCountdown, 1000);
+  setInterval(updateAnniversaryCurrentWish, 1000);
 }
 
 function renderPhotoManager() {
@@ -828,6 +1143,7 @@ function setupPhotoUpload() {
 
 function setupProfileForms() {
   document.getElementById("birthdayMessageForm")?.addEventListener("submit", saveBirthdayMessage);
+  document.getElementById("birthdayMessageTypeInput")?.addEventListener("change", updateMessageSchedulePreview);
   document.getElementById("birthdayMessageCancelEdit")?.addEventListener("click", () => {
     resetBirthdayMessageForm();
     setMessage(document.getElementById("birthdayMessageSaveMessage"), "Edit cancelled.");
@@ -835,6 +1151,10 @@ function setupProfileForms() {
   document.getElementById("savedBirthdayMessageList")?.addEventListener("click", setupSavedBirthdayMessageActions);
   setupPhotoUpload();
   fillSettings();
+  migratePendingLegacyMessages().catch((error) => {
+    console.error("Could not update older scheduled messages", error);
+    setMessage(document.getElementById("birthdayMessageSaveMessage"), "Older scheduled messages could not be updated. Review the latest Firebase rules, then try again.", true);
+  });
 }
 
 async function initializeProtectedPage(user) {
@@ -849,6 +1169,11 @@ async function initializeProtectedPage(user) {
   renderHomeFeatured();
   updateHomeBirthdayCountdown();
   if (document.getElementById("homeBirthdayCount")) setInterval(updateHomeBirthdayCountdown, 1000);
+  if (document.getElementById("birthdayMessageShelf")) {
+    renderIncomingMessageShelf("birthday");
+    scheduleIncomingMessageRefresh("birthday");
+  }
+  setupAnniversaryPage();
   if (document.getElementById("birthdayMessageForm")) setupProfileForms();
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {

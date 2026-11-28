@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Anniversary wishes shared between Sasiru and Menuri." />
+  <meta name="theme-color" content="#fff8f6" />
+  <title>Sasiru + Menuri | Anniversary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="topic-page">
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="floating-hearts" id="floatingHearts" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="logo" href="index.html" aria-label="Go to home">
+      <span class="logo-mark">S+M</span>
+      <span class="logo-text">Sasiru + Menuri</span>
+    </a>
+    <button id="menuToggle" class="menu-toggle" type="button" aria-controls="mobileNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="nav" id="mobileNav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="gallery.html">Memories</a>
+      <a href="birthday.html">Birthday</a>
+      <a href="anniversary.html" aria-current="page">Anniversary</a>
+      <a href="music.html">Song</a>
+      <a href="game.html">Puzzle</a>
+      <a href="love-actions.html">Love</a>
+      <a class="nav-profile-link" href="settings.html">Profile · <span id="navProfileName">My Space</span></a>
+      <button id="logoutBtn" class="nav-logout" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="section">
+      <div class="section-heading">
+        <p class="eyebrow">Our anniversary</p>
+        <h1 class="anniversary-page-title">Another chapter together</h1>
+        <p class="section-text">A wish from your person opens at midnight on your next anniversary.</p>
+      </div>
+
+      <div class="single-card-wrap">
+        <article class="card birthday-counter-card anniversary-page-counter">
+          <p class="section-kicker">Countdown</p>
+          <h2>Our next anniversary</h2>
+          <p id="anniversaryDateLabel" class="small-text">Loading your anniversary date…</p>
+          <div class="count-grid four-grid" aria-label="Anniversary countdown">
+            <div class="count-box"><span id="anniversaryDays">0</span><small>Days</small></div>
+            <div class="count-box"><span id="anniversaryHours">00</span><small>Hours</small></div>
+            <div class="count-box"><span id="anniversaryMinutes">00</span><small>Minutes</small></div>
+            <div class="count-box"><span id="anniversarySeconds">00</span><small>Seconds</small></div>
+          </div>
+        </article>
+      </div>
+
+      <div id="anniversaryLocked" class="birthday-lock card anniversary-wish-state">
+        <h2>Your anniversary wish is waiting</h2>
+        <p id="anniversaryLockCopy" class="small-text">Your person's anniversary wish will appear here at midnight.</p>
+      </div>
+
+      <article id="anniversarySurprise" class="birthday-surprise card anniversary-wish-state hidden">
+        <p class="section-kicker">Unlocked</p>
+        <h2 id="anniversaryWishTitle">Happy Anniversary, my love</h2>
+        <p id="anniversaryWishText" class="section-text"></p>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <p class="eyebrow">Our anniversary wishes</p>
+        <h2>Every message from your person</h2>
+      </div>
+      <div id="anniversaryMessageShelf" class="received-message-list"></div>
+      <p id="anniversaryMessageShelfEmpty" class="empty-state">Your anniversary wishes will appear here.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">Every anniversary adds another page to our story.</footer>
+  <script type="module" src="script.js"></script>
+</body>
+</html>

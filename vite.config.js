@@ -13,7 +13,7 @@ export default defineConfig({
         login: resolve(root, "login.html"),
         gallery: resolve(root, "gallery.html"),
         birthday: resolve(root, "birthday.html"),
-        archive: resolve(root, "archive.html"),
+        anniversary: resolve(root, "anniversary.html"),
         music: resolve(root, "music.html"),
         game: resolve(root, "game.html"),
         loveActions: resolve(root, "love-actions.html"),

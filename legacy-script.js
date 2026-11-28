@@ -28,12 +28,16 @@ const SOFT_HEARTS = ["\u2764\uFE0F", "\u2665", "\u2661"];
 /* =========================
    DATES
    ========================= */
-const anniversaryDate = new Date("2025-03-01T00:00:00");
+const anniversaryDate = new Date(`${window.coupleRelationshipStartDate || "2025-03-01"}T00:00:00+05:30`);
 
 /* =========================
    BIRTHDAY WISHES
    ========================= */
-const birthdayWishes = Array.isArray(window.coupleBirthdayMessages) ? [...window.coupleBirthdayMessages] : [];
+let birthdayWishes = Array.isArray(window.coupleBirthdayMessages) ? [...window.coupleBirthdayMessages] : [];
+window.addEventListener("couple-messages-updated", () => {
+  birthdayWishes = Array.isArray(window.coupleBirthdayMessages) ? [...window.coupleBirthdayMessages] : [];
+  updateCurrentBirthdayWish();
+});
 
 /* =========================
    DOM
@@ -57,7 +61,6 @@ const birthdayLocked = document.getElementById("birthdayLocked");
 const birthdaySurprise = document.getElementById("birthdaySurprise");
 const currentWishTitle = document.getElementById("currentWishTitle");
 const currentWishText = document.getElementById("currentWishText");
-const birthdayArchiveList = document.getElementById("birthdayArchiveList");
 
 const galleryGrid = document.getElementById("galleryGrid");
 const slideshow = document.getElementById("slideshow");
@@ -358,13 +361,22 @@ function updateAnniversaryCounter() {
 
 function getNextBirthdayTarget(monthIndex, day) {
   const now = new Date();
-  const thisYearTarget = new Date(now.getFullYear(), monthIndex, day, 0, 0, 0);
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric"
+  }).formatToParts(now);
+  const year = Number(dateParts.find((part) => part.type === "year").value);
+  const month = monthIndex + 1;
+  const dayOfMonth = Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  const thisYearTarget = new Date(`${year}-${String(month).padStart(2, "0")}-${String(dayOfMonth).padStart(2, "0")}T00:00:00+05:30`);
 
   if (now < thisYearTarget) {
     return thisYearTarget;
   }
 
-  return new Date(now.getFullYear() + 1, monthIndex, day, 0, 0, 0);
+  const nextYear = year + 1;
+  const nextDay = Math.min(day, new Date(Date.UTC(nextYear, month, 0)).getUTCDate());
+  return new Date(`${nextYear}-${String(month).padStart(2, "0")}-${String(nextDay).padStart(2, "0")}T00:00:00+05:30`);
 }
 
 function updateCountdown(targetDate, dayEl, hourEl, minEl, secEl) {
@@ -428,15 +440,13 @@ function updateCurrentBirthdayWish() {
   const now = new Date();
 
   const unlockedWishes = birthdayWishes
-    .filter((wish) => now >= new Date(`${wish.unlockDate}T00:00:00`))
-    .sort((a, b) => new Date(`${b.unlockDate}T00:00:00`) - new Date(`${a.unlockDate}T00:00:00`));
+    .filter((wish) => Number(wish.unlockAt) <= now.getTime())
+    .sort((a, b) => Number(b.unlockAt) - Number(a.unlockAt));
 
   if (!unlockedWishes.length) {
     birthdayLocked.classList.remove("hidden");
     birthdaySurprise.classList.add("hidden");
-    setText(birthdayLockCopy, birthdayWishes.length
-      ? "A special birthday message from your person will unlock on your birthday."
-      : "Your person has not set a birthday message yet. Check back later.");
+    setText(birthdayLockCopy, "Any birthday wish from your person will appear here at midnight Sri Lanka time on your birthday.");
     return;
   }
 
@@ -447,46 +457,6 @@ function updateCurrentBirthdayWish() {
   setText(currentWishTitle, latestWish.title);
   setText(currentWishText, latestWish.text);
   setText(loveLetterText, latestWish.text);
-}
-
-function renderBirthdayArchive() {
-  if (!birthdayArchiveList) {
-    return;
-  }
-
-  const now = new Date();
-  birthdayArchiveList.innerHTML = "";
-  const archiveEmpty = document.getElementById("birthdayArchiveEmpty");
-  if (archiveEmpty) archiveEmpty.classList.toggle("hidden", birthdayWishes.length > 0);
-
-  birthdayWishes
-    .sort((a, b) => String(a.unlockDate).localeCompare(String(b.unlockDate)))
-    .forEach((wish) => {
-      const unlockDate = new Date(`${wish.unlockDate}T00:00:00`);
-      const isUnlocked = now >= unlockDate;
-      const card = document.createElement("div");
-      card.className = "archive-card";
-      const heading = document.createElement("h3");
-      heading.textContent = wish.title || "A birthday message for you";
-      const meta = document.createElement("div");
-      meta.className = "archive-meta";
-      meta.textContent = isUnlocked
-        ? `Unlocked on ${unlockDate.toLocaleDateString("en-LK", { year: "numeric", month: "long", day: "numeric" })} at 12:00 AM`
-        : `This message will appear on ${unlockDate.toLocaleDateString("en-LK", { year: "numeric", month: "long", day: "numeric" })}`;
-      card.append(heading, meta);
-      if (isUnlocked) {
-        const body = document.createElement("p");
-        body.className = "small-text";
-        body.textContent = wish.text;
-        card.appendChild(body);
-      } else {
-        const lockedCopy = document.createElement("p");
-        lockedCopy.className = "small-text";
-        lockedCopy.textContent = "A special birthday message from your person will unlock on this day.";
-        card.appendChild(lockedCopy);
-      }
-      birthdayArchiveList.appendChild(card);
-    });
 }
 
 function createHeartBurst(x, y) {
@@ -1298,7 +1268,6 @@ function init() {
   updateAnniversaryCounter();
   updateBirthdayCounter();
   updateCurrentBirthdayWish();
-  renderBirthdayArchive();
   renderHistoryForSelectedDate();
   setupEventListeners();
   setupFirebase();
@@ -1315,12 +1284,11 @@ function init() {
     showPuzzlePhoto(currentPuzzleImageIndex);
   }
 
-  if (annYears || menuriDays || birthdayLocked || birthdayArchiveList) {
+  if (annYears || menuriDays || birthdayLocked) {
     setInterval(() => {
       updateAnniversaryCounter();
       updateBirthdayCounter();
       updateCurrentBirthdayWish();
-      renderBirthdayArchive();
     }, 1000);
   }
 
