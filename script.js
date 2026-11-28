@@ -1063,13 +1063,6 @@ function updateBirthdayLockedCard() {
     const body = document.getElementById("currentWishText");
     if (title) title.textContent = currentWish.title || "Happy Birthday, my love";
     if (body) body.textContent = currentWish.body;
-    const letter = document.getElementById("loveLetterText");
-    if (letter) letter.textContent = currentWish.body;
-    const windowCopy = document.getElementById("birthdayCurrentWishWindow");
-    if (windowCopy) {
-      const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
-      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight, then it moves into your history below.`;
-    }
     return;
   }
 
@@ -1163,11 +1156,6 @@ function updateAnniversaryCurrentWish() {
     surprise.classList.remove("hidden");
     document.getElementById("anniversaryWishTitle").textContent = currentWish.title || "Happy Anniversary, my love";
     document.getElementById("anniversaryWishText").textContent = currentWish.body;
-    const windowCopy = document.getElementById("anniversaryCurrentWishWindow");
-    if (windowCopy) {
-      const historyDate = addCalendarMonthsToDateKey(currentWish.unlockDate, 7);
-      windowCopy.textContent = `This wish stays here until ${displayDate(historyDate)} at midnight, then it moves into your history below.`;
-    }
     return;
   }
 

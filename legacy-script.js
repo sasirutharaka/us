@@ -88,10 +88,6 @@ const puzzlePreview = document.getElementById("puzzlePreview");
 const floatingHearts = document.getElementById("floatingHearts");
 
 const heartBurstBtn = document.getElementById("heartBurstBtn");
-const loveLetterBtn = document.getElementById("loveLetterBtn");
-const loveLetterModal = document.getElementById("loveLetterModal");
-const closeModal = document.getElementById("closeModal");
-const loveLetterText = document.getElementById("loveLetterText");
 
 const actionButtons = document.querySelectorAll(".action-btn");
 const firebaseStatus = document.getElementById("firebaseStatus");
@@ -1016,32 +1012,6 @@ function showPuzzlePhoto(index) {
 }
 
 /* =========================
-   MODAL
-   ========================= */
-function openLoveLetter() {
-  if (!loveLetterModal) {
-    return;
-  }
-
-  loveLetterModal.classList.remove("hidden");
-  loveLetterModal.setAttribute("aria-hidden", "false");
-  stopSlideshowAutoPlay();
-}
-
-function closeLoveLetter() {
-  if (!loveLetterModal) {
-    return;
-  }
-
-  loveLetterModal.classList.add("hidden");
-  loveLetterModal.setAttribute("aria-hidden", "true");
-
-  if (slideshow && !slideshow.classList.contains("hidden")) {
-    startSlideshowAutoPlay();
-  }
-}
-
-/* =========================
    FIREBASE
    ========================= */
 function getActionLabel(action) {
@@ -1253,22 +1223,6 @@ function setupEventListeners() {
     });
   }
 
-  if (loveLetterBtn) {
-    loveLetterBtn.addEventListener("click", openLoveLetter);
-  }
-
-  if (closeModal) {
-    closeModal.addEventListener("click", closeLoveLetter);
-  }
-
-  if (loveLetterModal) {
-    loveLetterModal.addEventListener("click", (event) => {
-      if (event.target === loveLetterModal) {
-        closeLoveLetter();
-      }
-    });
-  }
-
   if (openHistoryBtn) {
     openHistoryBtn.addEventListener("click", openHistoryModalPanel);
   }
@@ -1348,7 +1302,6 @@ function setupEventListeners() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      closeLoveLetter();
       closeHistoryModalPanel();
       closeMobileMenu();
     }
