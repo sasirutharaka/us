@@ -427,6 +427,11 @@ function updateBirthdayCounter() {
     return;
   }
 
+  if (typeof window.updateBirthdayPageCountdown === "function") {
+    window.updateBirthdayPageCountdown();
+    return;
+  }
+
   const birthday = window.coupleProfile?.birthday || "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
     updateCountdown(new Date(), menuriDays, menuriHours, menuriMinutes, menuriSeconds);

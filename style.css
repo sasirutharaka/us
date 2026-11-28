@@ -151,10 +151,28 @@ textarea {
   letter-spacing: 0.06em;
 }
 
+.logo-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
 .logo-text {
   font-weight: 700;
   font-size: 0.98rem;
   letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.logo-subtext {
+  color: var(--text-muted);
+  font-family: "Cormorant Garamond", serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  line-height: 1;
 }
 
 .menu-toggle {
@@ -1653,6 +1671,10 @@ body.history-modal-open #historyModal {
     font-size: 0.9rem;
   }
 
+  .logo-subtext {
+    font-size: 0.82rem;
+  }
+
   .hero-copy h1 {
     font-size: clamp(2.6rem, 12vw, 4.1rem);
   }
@@ -2206,14 +2228,14 @@ body.history-modal-open #historyModal {
 }
 
 .inline-numerals {
-  font-family: "Manrope", sans-serif;
-  font-size: 0.72em;
-  font-weight: 700;
-  font-variant-numeric: lining-nums tabular-nums;
-  font-feature-settings: "lnum" 1, "tnum" 1;
-  letter-spacing: -0.045em;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+  letter-spacing: inherit;
   white-space: nowrap;
-  vertical-align: 0.08em;
+  vertical-align: baseline;
 }
 
 .relationship-card .section-kicker,

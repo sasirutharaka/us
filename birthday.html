@@ -22,7 +22,10 @@
   <header class="topbar">
     <a class="logo" href="index.html" aria-label="Go to home">
       <span class="logo-mark">S♡M</span>
-      <span class="logo-text">Our Little World</span>
+      <span class="logo-copy">
+        <span class="logo-text">Our Little World</span>
+        <span class="logo-subtext">Sasiru + Menuri</span>
+      </span>
     </a>
 
     <button
@@ -59,9 +62,9 @@
       </div>
 
       <div class="single-card-wrap">
-        <div class="card birthday-counter-card">
+        <article class="card birthday-counter-card anniversary-page-counter">
           <p class="section-kicker">Countdown</p>
-          <h3 id="birthdayCounterTitle">Your Next Birthday</h3>
+          <h2 id="birthdayCounterTitle">Your next birthday</h2>
           <p class="small-text" id="menuriBirthdayLabel">
             Counting down to your next birthday
           </p>
@@ -84,17 +87,17 @@
               <small>Seconds</small>
             </div>
           </div>
-        </div>
+        </article>
       </div>
 
-      <div id="birthdayLocked" class="birthday-lock card">
-        <h3>Your Birthday Wish Is Locked For Now</h3>
+      <article id="birthdayLocked" class="birthday-lock card anniversary-wish-state">
+        <h2>Your Birthday Wish Is Locked For Now</h2>
         <p id="birthdayLockCopy" class="small-text">
           A special birthday message from your person will unlock on your birthday.
         </p>
-      </div>
+      </article>
 
-      <div id="birthdaySurprise" class="birthday-surprise hidden">
+      <article id="birthdaySurprise" class="birthday-surprise card anniversary-wish-state hidden">
         <p class="section-kicker">Unlocked</p>
         <h2 id="currentWishTitle">Happy Birthday My Love</h2>
         <p id="currentWishText" class="section-text">Happy Birthday My Love</p>
@@ -103,7 +106,7 @@
             Heart Burst
           </button>
         </div>
-      </div>
+      </article>
     </section>
 
     <section class="section">

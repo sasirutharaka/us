@@ -995,35 +995,40 @@ function renderIncomingMessageShelf(type) {
 }
 
 function updateBirthdayLockedCard() {
-  const locked = document.getElementById("birthdayLocked");
-  const surprise = document.getElementById("birthdaySurprise");
-  if (!locked) return;
+  updateMilestoneWishCard("birthday");
+}
+window.updateBirthdayLockedCard = updateBirthdayLockedCard;
 
-  const currentWish = getCurrentOccasionWish("birthday");
-  if (currentWish && surprise) {
+function updateMilestoneWishCard(type) {
+  const isAnniversary = type === "anniversary";
+  const locked = document.getElementById(isAnniversary ? "anniversaryLocked" : "birthdayLocked");
+  const surprise = document.getElementById(isAnniversary ? "anniversarySurprise" : "birthdaySurprise");
+  if (!locked || !surprise) return;
+
+  const occasionName = isAnniversary ? "anniversary" : "birthday";
+  const currentWish = getCurrentOccasionWish(type);
+  if (currentWish) {
     locked.classList.add("hidden");
     surprise.classList.remove("hidden");
-    const title = document.getElementById("currentWishTitle");
-    const body = document.getElementById("currentWishText");
-    if (title) title.textContent = currentWish.title || "Happy Birthday, my love";
+    const title = document.getElementById(isAnniversary ? "anniversaryWishTitle" : "currentWishTitle");
+    const body = document.getElementById(isAnniversary ? "anniversaryWishText" : "currentWishText");
+    if (title) title.textContent = currentWish.title || (isAnniversary ? "Happy Anniversary, my love" : "Happy Birthday, my love");
     if (body) body.textContent = currentWish.body;
     return;
   }
 
-  const schedule = getNextBirthdaySchedule(context?.profile?.birthday);
-  const title = locked.querySelector("h3");
-  const copy = document.getElementById("birthdayLockCopy");
-  if (title) title.textContent = schedule ? "Your Next Birthday Wish Is Locked" : "Your Birthday Wish Is Waiting";
+  const schedule = isAnniversary ? getNextAnniversarySchedule() : getNextBirthdaySchedule(context?.profile?.birthday);
+  const title = locked.querySelector("h2, h3");
+  const copy = document.getElementById(isAnniversary ? "anniversaryLockCopy" : "birthdayLockCopy");
+  if (title) title.textContent = schedule ? `Your Next ${isAnniversary ? "Anniversary" : "Birthday"} Wish Is Locked` : "Your Birthday Wish Is Waiting";
   if (copy) {
     copy.textContent = schedule
-      ? `Next up: ${schedule.label}. Any wish for this birthday opens here at 12:00 AM. Opened wishes stay in your history below.`
+      ? `Next up: ${schedule.label}. Any wish for this ${occasionName} opens here at 12:00 AM. Opened wishes stay in your history below.`
       : "Add your birthday in your profile to see the next birthday wish date. Opened wishes stay in your history below.";
   }
-
   locked.classList.remove("hidden");
-  surprise?.classList.add("hidden");
+  surprise.classList.add("hidden");
 }
-window.updateBirthdayLockedCard = updateBirthdayLockedCard;
 
 let incomingMessageRefreshTimer = null;
 
@@ -1088,29 +1093,30 @@ function updateAnniversaryCountdown() {
   label.textContent = `Counting down to ${schedule.label} at 12:00 AM.`;
 }
 
-function updateAnniversaryCurrentWish() {
-  const locked = document.getElementById("anniversaryLocked");
-  const surprise = document.getElementById("anniversarySurprise");
-  if (!locked || !surprise) return;
-
-  const currentWish = getCurrentOccasionWish("anniversary");
-  if (currentWish) {
-    locked.classList.add("hidden");
-    surprise.classList.remove("hidden");
-    document.getElementById("anniversaryWishTitle").textContent = currentWish.title || "Happy Anniversary, my love";
-    document.getElementById("anniversaryWishText").textContent = currentWish.body;
+function updateBirthdayPageCountdown() {
+  const label = document.getElementById("menuriBirthdayLabel");
+  const schedule = getNextBirthdaySchedule(context?.profile?.birthday);
+  if (!label) return;
+  if (!schedule) {
+    document.getElementById("menuri-days").textContent = "0";
+    document.getElementById("menuri-hours").textContent = "00";
+    document.getElementById("menuri-minutes").textContent = "00";
+    document.getElementById("menuri-seconds").textContent = "00";
+    label.textContent = "Add your birthday in your profile to see the countdown.";
     return;
   }
 
-  const schedule = getNextAnniversarySchedule();
-  const title = locked.querySelector("h2");
-  const copy = document.getElementById("anniversaryLockCopy");
-  if (title) title.textContent = "Your Next Anniversary Wish Is Locked";
-  if (copy) {
-    copy.textContent = `Next up: ${schedule.label}. Any wish for this anniversary opens here at 12:00 AM. Opened wishes stay in your history below.`;
-  }
-  locked.classList.remove("hidden");
-  surprise.classList.add("hidden");
+  const totalSeconds = Math.max(0, Math.floor((schedule.unlockAt - Date.now()) / 1000));
+  document.getElementById("menuri-days").textContent = Math.floor(totalSeconds / 86400);
+  document.getElementById("menuri-hours").textContent = String(Math.floor((totalSeconds % 86400) / 3600)).padStart(2, "0");
+  document.getElementById("menuri-minutes").textContent = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+  document.getElementById("menuri-seconds").textContent = String(totalSeconds % 60).padStart(2, "0");
+  label.textContent = `Counting down to ${schedule.label} at 12:00 AM.`;
+}
+window.updateBirthdayPageCountdown = updateBirthdayPageCountdown;
+
+function updateAnniversaryCurrentWish() {
+  updateMilestoneWishCard("anniversary");
 }
 
 function setupAnniversaryPage() {
@@ -1497,6 +1503,7 @@ async function initializeProtectedPage(user) {
   watchSharedPhotoSettings();
   updateHomeBirthdayCountdown();
   if (document.getElementById("homeBirthdayCount")) setInterval(updateHomeBirthdayCountdown, 1000);
+  if (document.getElementById("menuri-days")) updateBirthdayPageCountdown();
   if (document.getElementById("birthdayMessageShelf")) {
     renderIncomingMessageShelf("birthday");
     updateBirthdayLockedCard();
