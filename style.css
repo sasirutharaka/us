@@ -1616,6 +1616,27 @@ body.history-modal-open #historyModal {
     grid-template-columns: 1fr;
   }
 
+  .action-grid .action-button-grid,
+  .action-grid .counts-five-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .action-grid .love-action-btn {
+    min-width: 0;
+    padding-inline: 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  .action-grid .counts-five-grid .count-box {
+    min-width: 0;
+    padding: 0.7rem 0.4rem;
+  }
+
+  .action-grid .counts-five-grid .count-box small {
+    font-size: 0.72rem;
+  }
+
   .photo-main,
   .photo-top,
   .photo-bottom {
@@ -2117,53 +2138,6 @@ body.history-modal-open #historyModal {
   color: var(--text-soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.message-demo-banner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0 auto 1.25rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid rgba(168, 65, 92, 0.2);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--text-main);
-  box-shadow: var(--shadow-lg);
-}
-
-.message-demo-banner p {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.message-demo-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.message-demo-controls a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.4rem;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text-main);
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.message-demo-controls a[aria-current="page"] {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
-  color: #fff;
 }
 
 .relationship-card {
@@ -2812,13 +2786,6 @@ body.history-modal-open #historyModal {
     width: 100%;
   }
 
-  .message-demo-banner {
-    align-items: stretch;
-  }
-
-  .message-demo-controls a {
-    flex: 1 1 calc(50% - 0.4rem);
-  }
 }
 
 .site-footer {

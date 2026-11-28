@@ -50,11 +50,6 @@ let savedMessageRefreshTimer = null;
 let sharedPhotoSettingsUnsubscribe = null;
 let sharedMemoriesUnsubscribe = null;
 
-function getMessageDemoMode() {
-  const mode = new URLSearchParams(window.location.search).get("demo");
-  return ["locked", "unlocked", "history"].includes(mode) ? mode : null;
-}
-
 function setMessage(element, message, isError = false) {
   if (!element) return;
   element.textContent = message;
@@ -235,11 +230,10 @@ async function loadContext(user) {
   if (!pair) return null;
 
   const { member, partner } = pair;
-  const demoMode = getMessageDemoMode();
   const isBirthdayPage = Boolean(document.getElementById("birthdayMessageShelf"));
   const isAnniversaryPage = Boolean(document.getElementById("anniversaryMessageShelf"));
-  const needsBirthdayMessages = Boolean(document.getElementById("menuri-days") || isBirthdayPage) && !(demoMode && isBirthdayPage);
-  const needsAnniversaryMessages = isAnniversaryPage && !demoMode;
+  const needsBirthdayMessages = Boolean(document.getElementById("menuri-days") || isBirthdayPage);
+  const needsAnniversaryMessages = isAnniversaryPage;
   const needsOutgoingMessages = Boolean(document.getElementById("birthdayMessageForm"));
   const needsMemories = Boolean(
     document.getElementById("galleryGrid") ||
@@ -371,9 +365,6 @@ function getLatestOccasionDateKey(type, now = Date.now()) {
 }
 
 function getCurrentOccasionWish(type) {
-  if (context?.messageDemo?.type === type) {
-    return context.messageDemo.mode === "unlocked" ? context.messageDemo.message : null;
-  }
   const now = Date.now();
   const dateKey = getLatestOccasionDateKey(type, now);
   if (!dateKey) return null;
@@ -381,87 +372,6 @@ function getCurrentOccasionWish(type) {
   if (now >= hideAt) return null;
   const messages = type === "anniversary" ? context.incomingAnniversaryMessages : context.incomingBirthdayMessages;
   return messages.find((item) => item.unlockDate === dateKey && item.unlockAt <= now) || null;
-}
-
-function createMessageDemoSample(type, mode) {
-  const now = Date.now();
-  const latestDate = getLatestOccasionDateKey(type, now) || dateToLocalIso(new Date(now));
-  let unlockDate = latestDate;
-  if (mode === "history") {
-    const [year, month, day] = latestDate.split("-").map(Number);
-    unlockDate = dateToLocalIso(birthdayDateInYear(year - 1, month, day));
-  }
-
-  const isBirthday = type === "birthday";
-  return {
-    id: `demo-${type}-${mode}`,
-    editorUid: context.member.partnerUid,
-    recipientUid: context.user.uid,
-    messageType: type,
-    type,
-    title: isBirthday ? "A little birthday surprise" : "Another year with you",
-    body: isBirthday
-      ? "Happy birthday, my love. You make ordinary days feel special, and I’m grateful for every moment we share. I hope your day is full of smiles, warmth, and all the love you deserve."
-      : "Another year of choosing each other, making memories, and growing closer. I’m so lucky to share this story with you. Happy anniversary, my love. Here’s to every chapter still ahead of us. ",
-    unlockDate,
-    unlockAt: sharedMidnightFromDateKey(unlockDate),
-    updatedAt: now,
-    hasUnlockAt: true
-  };
-}
-
-function renderMessageDemoBanner(type, mode) {
-  const page = document.querySelector(".page-shell");
-  if (!page) return;
-
-  const banner = document.createElement("aside");
-  banner.className = "message-demo-banner";
-  banner.setAttribute("role", "status");
-
-  const copy = document.createElement("p");
-  copy.textContent = `Sample ${type} wish preview · nothing is written to Firebase.`;
-  banner.appendChild(copy);
-
-  const controls = document.createElement("div");
-  controls.className = "message-demo-controls";
-  [
-    ["locked", "Locked"],
-    ["unlocked", "Unlocked"],
-    ["history", "History"]
-  ].forEach(([stage, label]) => {
-    const link = document.createElement("a");
-    link.href = `${window.location.pathname}?demo=${stage}`;
-    link.textContent = label;
-    if (stage === mode) {
-      link.setAttribute("aria-current", "page");
-    }
-    controls.appendChild(link);
-  });
-
-  const close = document.createElement("a");
-  close.href = window.location.pathname;
-  close.textContent = "Exit demo";
-  controls.appendChild(close);
-  banner.appendChild(controls);
-  page.prepend(banner);
-}
-
-function applyMessageDemo() {
-  const mode = getMessageDemoMode();
-  const type = document.getElementById("birthdayMessageShelf")
-    ? "birthday"
-    : (document.getElementById("anniversaryMessageShelf") ? "anniversary" : null);
-  if (!mode || !type) return;
-
-  const message = mode === "locked" ? null : createMessageDemoSample(type, mode);
-  context.messageDemo = { mode, type, message };
-  const sampleMessages = message ? [message] : [];
-  if (type === "birthday") context.incomingBirthdayMessages = sampleMessages;
-  else context.incomingAnniversaryMessages = sampleMessages;
-
-  window.coupleBirthdayMessages = context.incomingBirthdayMessages;
-  window.coupleAnniversaryMessages = context.incomingAnniversaryMessages;
-  renderMessageDemoBanner(type, mode);
 }
 
 function nextDateForMonthDay(month, day) {
@@ -1011,12 +921,7 @@ function renderIncomingMessageShelf(type) {
   const messages = type === "anniversary" ? context.incomingAnniversaryMessages : context.incomingBirthdayMessages;
   const now = Date.now();
   const sorted = [...messages]
-    .filter((item) => {
-      if (context.messageDemo?.type === type) {
-        return context.messageDemo.mode === "history" && item.id === context.messageDemo.message?.id;
-      }
-      return item.unlockAt <= now && now >= sharedMidnightFromDateKey(addCalendarMonthsToDateKey(item.unlockDate, 7));
-    })
+    .filter((item) => item.unlockAt <= now && now >= sharedMidnightFromDateKey(addCalendarMonthsToDateKey(item.unlockDate, 7)))
     .sort((a, b) => b.unlockAt - a.unlockAt);
   list.replaceChildren();
   empty.classList.toggle("hidden", sorted.length > 0);
@@ -1104,7 +1009,6 @@ async function refreshIncomingMilestoneMessages(type) {
 
 function scheduleIncomingMessageRefresh(type) {
   clearTimeout(incomingMessageRefreshTimer);
-  if (context?.messageDemo) return;
   const schedule = type === "anniversary"
     ? getNextAnniversarySchedule()
     : getNextBirthdaySchedule(context.profile.birthday);
@@ -1549,7 +1453,6 @@ async function initializeProtectedPage(user) {
     return;
   }
 
-  applyMessageDemo();
   renderGallery();
   renderHomeFeatured();
   watchSharedPhotoSettings();
