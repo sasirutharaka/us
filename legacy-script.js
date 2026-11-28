@@ -69,7 +69,6 @@ const prevSlide = document.getElementById("prevSlide");
 const nextSlide = document.getElementById("nextSlide");
 
 const songPlayer = document.getElementById("songPlayer");
-const songSource = document.getElementById("songSource");
 const songTitle = document.getElementById("songTitle");
 const songCounter = document.getElementById("songCounter");
 const prevSongBtn = document.getElementById("prevSongBtn");
@@ -617,12 +616,8 @@ function showSong(index, startPlayback = false) {
   const shouldPlay = startPlayback || !songPlayer.paused;
   const playbackStatus = document.getElementById("songPlaybackStatus");
 
-  if (songSource) {
-    songSource.src = encodeURI(track.file);
-    songPlayer.load();
-  } else {
-    songPlayer.src = encodeURI(track.file);
-  }
+  songPlayer.src = encodeURI(track.file);
+  songPlayer.load();
 
   setText(songTitle, track.title);
   setText(songCounter, `Song ${currentSongIndex + 1} of ${songTracks.length}`);
