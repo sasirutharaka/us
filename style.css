@@ -2109,6 +2109,10 @@ body.history-modal-open #historyModal {
   margin-top: 0.35rem;
 }
 
+.birthday-editor-card h2 {
+  margin-bottom: 1rem;
+}
+
 .birthday-editor-card .small-text {
   margin: 0 0 1rem;
 }
