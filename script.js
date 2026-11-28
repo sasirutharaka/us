@@ -12,7 +12,8 @@ import {
   set,
   update,
   push,
-  remove
+  remove,
+  onValue
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 const firebaseConfig = {
@@ -46,6 +47,7 @@ let context = null;
 let authRequestInProgress = false;
 let legacyLoaded = false;
 let savedMessageRefreshTimer = null;
+let sharedPhotoSettingsUnsubscribe = null;
 
 function setMessage(element, message, isError = false) {
   if (!element) return;
@@ -230,15 +232,16 @@ async function loadContext(user) {
   const needsBirthdayMessages = Boolean(document.getElementById("menuri-days") || document.getElementById("birthdayMessageShelf"));
   const needsAnniversaryMessages = Boolean(document.getElementById("anniversaryMessageShelf"));
   const needsOutgoingMessages = Boolean(document.getElementById("birthdayMessageForm"));
-  const needsPartnerProfile = needsOutgoingMessages;
   const needsMemories = Boolean(
     document.getElementById("galleryGrid") ||
     document.getElementById("photoManagerGrid") ||
     document.getElementById("featuredMemories") ||
     document.getElementById("puzzle")
   );
+  const needsPartnerProfile = needsOutgoingMessages || needsMemories;
+  const coupleSettingsUid = [user.uid, member.partnerUid].sort()[0];
   const profile = await readProfile(user.uid, member.profileName);
-  const [partnerProfile, incomingBirthdayMessages, outgoingBirthdaySnapshot, incomingAnniversaryMessages, outgoingAnniversarySnapshot, memoriesSnapshot] = await Promise.all([
+  const [partnerProfile, incomingBirthdayMessages, outgoingBirthdaySnapshot, incomingAnniversaryMessages, outgoingAnniversarySnapshot, memoriesSnapshot, coupleSettingsSnapshot] = await Promise.all([
     needsPartnerProfile
       ? readProfile(member.partnerUid, partner.profileName, false)
       : Promise.resolve({ displayName: partner.profileName, birthday: "", featuredPhotoIds: [] }),
@@ -250,10 +253,15 @@ async function loadContext(user) {
       ? readUnlockedMilestoneMessages("anniversaryMessages", member.partnerUid, user.uid, "anniversary")
       : Promise.resolve([]),
     needsOutgoingMessages ? readOptionalValue(ref(db, `anniversaryMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
-    needsMemories ? get(ref(db, "memories")) : Promise.resolve(null)
+    needsMemories ? get(ref(db, "memories")) : Promise.resolve(null),
+    needsMemories ? readOptionalValue(ref(db, `coupleSettings/${coupleSettingsUid}`)) : Promise.resolve(null)
   ]);
 
   const memories = asList(memoriesSnapshot?.val()).filter((item) => item.thumbnailData);
+  const savedPhotoSettings = coupleSettingsSnapshot?.val() || {};
+  const legacyFeaturedIds = normalizeIdList(profile.featuredPhotoIds).length
+    ? normalizeIdList(profile.featuredPhotoIds)
+    : normalizeIdList(partnerProfile.featuredPhotoIds);
   profile.featuredPhotoIds = normalizeIdList(profile.featuredPhotoIds);
   partnerProfile.featuredPhotoIds = normalizeIdList(partnerProfile.featuredPhotoIds);
   context = {
@@ -262,6 +270,14 @@ async function loadContext(user) {
     partner,
     profile,
     partnerProfile,
+    coupleSettingsUid,
+    coupleSettings: {
+      featuredPhotoIds: savedPhotoSettings.featuredPhotoIds !== undefined
+        ? normalizeIdList(savedPhotoSettings.featuredPhotoIds)
+        : legacyFeaturedIds,
+      puzzlePhotoIds: normalizeIdList(savedPhotoSettings.puzzlePhotoIds)
+    },
+    photoSettingsLoaded: needsMemories,
     incomingBirthdayMessages,
     incomingAnniversaryMessages,
     outgoingMessages: [
@@ -277,6 +293,7 @@ async function loadContext(user) {
   window.coupleBirthdayMessages = context.incomingBirthdayMessages;
   window.coupleAnniversaryMessages = context.incomingAnniversaryMessages;
   window.coupleGalleryImages = memories.map((item) => item.thumbnailData);
+  refreshGlobalPhotoSelections();
   document.querySelectorAll("#navProfileName").forEach((element) => {
     element.textContent = profile.displayName || member.profileName;
   });
@@ -447,30 +464,11 @@ function makePhotoCard(memory, options = {}) {
   image.addEventListener("click", () => openMemory(memory));
   card.appendChild(image);
 
-  const title = document.createElement(options.featured ? "figcaption" : "h4");
-  title.textContent = memory.title || "A favorite moment";
-  card.appendChild(title);
-
   if (options.manager) {
     const actions = document.createElement("div");
     actions.className = "photo-manager-actions";
 
-    const isFeatured = (context.profile.featuredPhotoIds || []).includes(memory.id);
-    const featureButton = document.createElement("button");
-    featureButton.type = "button";
-    featureButton.className = "btn btn-secondary btn-small";
-    featureButton.textContent = isFeatured ? "Remove from home" : "Feature on my home";
-    featureButton.addEventListener("click", () => toggleFeaturedPhoto(memory.id));
-    actions.appendChild(featureButton);
-
     if (memory.ownerUid === context.user.uid) {
-      const editButton = document.createElement("button");
-      editButton.type = "button";
-      editButton.className = "btn btn-secondary btn-small";
-      editButton.textContent = "Edit caption";
-      editButton.addEventListener("click", () => editMemoryCaption(memory));
-      actions.appendChild(editButton);
-
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "btn btn-danger btn-small";
@@ -520,7 +518,7 @@ function renderGallery() {
 function renderHomeFeatured() {
   const container = document.getElementById("featuredMemories");
   const empty = document.querySelector(".featured-memory-empty");
-  const selectedIds = context.profile.featuredPhotoIds || [];
+  const selectedIds = context.coupleSettings.featuredPhotoIds || [];
   const selected = selectedIds.map((id) => context.memories.find((memory) => memory.id === id)).filter(Boolean).slice(0, featuredPhotoLimit);
   if (container) {
     container.innerHTML = "";
@@ -562,10 +560,8 @@ function ensureMemoryLightbox() {
   modal.className = "modal hidden";
   modal.setAttribute("aria-hidden", "true");
   modal.innerHTML = `
-    <div class="modal-content memory-lightbox-content" role="dialog" aria-modal="true" aria-labelledby="memoryLightboxTitle">
+    <div class="modal-content memory-lightbox-content" role="dialog" aria-modal="true" aria-label="Shared photo">
       <button class="close-btn" type="button" aria-label="Close photo">&#10005;</button>
-      <p class="section-kicker">Shared memory</p>
-      <h2 id="memoryLightboxTitle"></h2>
       <img class="memory-lightbox-image" alt="Shared couple memory" />
     </div>
   `;
@@ -585,10 +581,8 @@ function ensureMemoryLightbox() {
 async function openMemory(memory) {
   const modal = ensureMemoryLightbox();
   const image = modal.querySelector(".memory-lightbox-image");
-  const title = modal.querySelector("#memoryLightboxTitle");
   modal.dataset.currentMemoryId = memory.id;
   image.src = memory.thumbnailData;
-  title.textContent = memory.title || "A favorite moment";
   modal.classList.remove("hidden");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("memory-modal-open");
@@ -614,17 +608,15 @@ async function saveBirthdayMessage(event) {
   const body = document.getElementById("birthdayMessageBodyInput").value.trim();
   const unlockDate = schedule?.date || "";
   const unlockAt = schedule?.unlockAt || 0;
-  const editingType = form.dataset.editingType || "";
-  const editingDate = form.dataset.editingDate || "";
   if (!body || !unlockDate) {
     setMessage(message, body ? "Set your person's birthday before scheduling a birthday message." : "Write a message first.", true);
     return;
   }
 
   const targetMessage = context.outgoingMessages.find((item) => item.type === type && item.unlockDate === unlockDate);
-  if (targetMessage && (targetMessage.type !== editingType || targetMessage.unlockDate !== editingDate)) {
-    const shouldReplace = window.confirm(`A message already exists for ${schedule.label}. Replace it?`);
-    if (!shouldReplace) return;
+  if (targetMessage) {
+    setMessage(message, `A message is already saved for ${schedule.label}. Edit it from Upcoming messages below.`, true);
+    return;
   }
 
   const collection = type === "anniversary" ? "anniversaryMessages" : "birthdayMessages";
@@ -642,20 +634,18 @@ async function saveBirthdayMessage(event) {
 
   setBusy(form, true);
   try {
-    const changes = { [unlockDate]: record };
-    if (editingType === type && editingDate && editingDate !== unlockDate) changes[editingDate] = null;
-    await update(ref(db, recipientPath), changes);
+    await update(ref(db, recipientPath), { [unlockDate]: record });
     await refreshOutgoingMessages();
     renderSavedBirthdayMessages();
     scheduleSavedMessageRefresh();
-    resetBirthdayMessageForm();
+    form.reset();
+    updateMessageSchedulePreview();
     setMessage(message, `Saved for ${schedule.label}. It will unlock at 12:00 AM Sri Lanka time.`);
   } catch (error) {
     console.error("Could not save birthday message", error);
     setMessage(message, "Could not save that message. Publish the current database.rules.json rules in Firebase and try again.", true);
   } finally {
     setBusy(form, false);
-    if (form.dataset.editingDate) document.getElementById("birthdayMessageTypeInput").disabled = true;
   }
 }
 
@@ -695,18 +685,6 @@ async function migratePendingLegacyMessages() {
   scheduleSavedMessageRefresh();
 }
 
-function resetBirthdayMessageForm() {
-  const form = document.getElementById("birthdayMessageForm");
-  if (!form) return;
-  form.dataset.editingType = "";
-  form.dataset.editingDate = "";
-  form.reset();
-  document.getElementById("birthdayMessageTypeInput").disabled = false;
-  updateMessageSchedulePreview();
-  document.getElementById("birthdayMessageSubmit").textContent = "Save message";
-  document.getElementById("birthdayMessageCancelEdit").classList.add("hidden");
-}
-
 function renderSavedBirthdayMessages() {
   const list = document.getElementById("savedBirthdayMessageList");
   const empty = document.getElementById("savedBirthdayMessageEmpty");
@@ -724,12 +702,12 @@ function renderSavedBirthdayMessages() {
     card.className = "birthday-message-card";
 
     const heading = document.createElement("h4");
+    heading.className = "birthday-message-title";
     heading.textContent = item.title || "A message for your person";
 
     const occasion = document.createElement("p");
     occasion.className = "birthday-message-occasion";
-    const typeLabel = item.type === "anniversary" ? "Anniversary" : "Birthday";
-    occasion.textContent = `${typeLabel} · ${messageMilestoneLabel(item.type, item.unlockDate)}`;
+    occasion.textContent = messageMilestoneLabel(item.type, item.unlockDate);
 
     const body = document.createElement("p");
     body.className = "birthday-message-preview";
@@ -742,9 +720,10 @@ function renderSavedBirthdayMessages() {
       const editButton = document.createElement("button");
       editButton.type = "button";
       editButton.className = "btn btn-secondary btn-small";
-      editButton.dataset.action = "edit";
+      editButton.dataset.action = "toggle-editor";
       editButton.dataset.messageKey = `${item.type}:${item.unlockDate}`;
       editButton.textContent = "Edit message";
+      editButton.setAttribute("aria-expanded", "false");
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
@@ -760,7 +739,52 @@ function renderSavedBirthdayMessages() {
       note.textContent = "This older message is kept as saved and cannot be edited.";
       actions.appendChild(note);
     }
-    card.append(heading, occasion, body, actions);
+
+    const editor = document.createElement("form");
+    editor.className = "stacked-form message-inline-editor hidden";
+    editor.addEventListener("submit", (event) => saveScheduledMessageEdit(event, item, card, actions.querySelector('[data-action="toggle-editor"]')));
+
+    const titleLabel = document.createElement("label");
+    titleLabel.textContent = "Message title";
+    const titleInput = document.createElement("input");
+    titleInput.name = "title";
+    titleInput.maxLength = 80;
+    titleInput.value = item.title || "";
+    titleLabel.appendChild(titleInput);
+
+    const bodyLabel = document.createElement("label");
+    bodyLabel.textContent = "Your message";
+    const bodyInput = document.createElement("textarea");
+    bodyInput.name = "body";
+    bodyInput.rows = 4;
+    bodyInput.maxLength = 3000;
+    bodyInput.required = true;
+    bodyInput.value = item.body || "";
+    bodyLabel.appendChild(bodyInput);
+
+    const editorActions = document.createElement("div");
+    editorActions.className = "birthday-message-form-actions";
+    const updateButton = document.createElement("button");
+    updateButton.type = "submit";
+    updateButton.className = "btn btn-primary btn-small";
+    updateButton.textContent = "Save changes";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "btn btn-secondary btn-small";
+    cancelButton.textContent = "Cancel";
+    cancelButton.addEventListener("click", () => {
+      editor.classList.add("hidden");
+      actions.querySelector('[data-action="toggle-editor"]')?.setAttribute("aria-expanded", "false");
+    });
+    editorActions.append(updateButton, cancelButton);
+
+    const editorMessage = document.createElement("p");
+    editorMessage.className = "form-message";
+    editorMessage.setAttribute("role", "status");
+    editorMessage.setAttribute("aria-live", "polite");
+    editor.append(titleLabel, bodyLabel, editorActions, editorMessage);
+
+    card.append(heading, occasion, body, actions, editor);
     list.appendChild(card);
   });
 }
@@ -780,20 +804,36 @@ function scheduleSavedMessageRefresh() {
   }, Math.min(nextUnlock - now + 100, 2_147_000_000));
 }
 
-function editBirthdayMessage(item) {
+async function saveScheduledMessageEdit(event, item, card, editButton) {
+  event.preventDefault();
   if (!item.hasUnlockAt || item.unlockAt <= Date.now()) return;
-  const form = document.getElementById("birthdayMessageForm");
-  form.dataset.editingType = item.type;
-  form.dataset.editingDate = item.unlockDate;
-  document.getElementById("birthdayMessageTitleInput").value = item.title || "";
-  document.getElementById("birthdayMessageBodyInput").value = item.body || "";
-  document.getElementById("birthdayMessageTypeInput").value = item.type;
-  document.getElementById("birthdayMessageTypeInput").disabled = true;
-  updateMessageSchedulePreview();
-  document.getElementById("birthdayMessageSubmit").textContent = "Update message";
-  document.getElementById("birthdayMessageCancelEdit").classList.remove("hidden");
-  setMessage(document.getElementById("birthdayMessageSaveMessage"), "Editing this saved message.");
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  const form = event.currentTarget;
+  const status = form.querySelector(".form-message");
+  const title = form.elements.title.value.trim();
+  const body = form.elements.body.value.trim();
+  if (!body) {
+    setMessage(status, "Write a message first.", true);
+    return;
+  }
+
+  const collection = item.type === "anniversary" ? "anniversaryMessages" : "birthdayMessages";
+  const messageRef = ref(db, `${collection}/${context.user.uid}/${context.member.partnerUid}/${item.unlockDate}`);
+  setBusy(form, true);
+  setMessage(status, "Saving changes…");
+  try {
+    await update(messageRef, { title, body, updatedAt: Date.now() });
+    item.title = title || (item.type === "anniversary" ? "Happy Anniversary, my love" : "Happy Birthday, my love");
+    item.body = body;
+    card.querySelector(".birthday-message-title").textContent = item.title;
+    card.querySelector(".birthday-message-preview").textContent = body;
+    form.classList.add("hidden");
+    editButton?.setAttribute("aria-expanded", "false");
+  } catch (error) {
+    console.error("Could not update scheduled message", error);
+    setMessage(status, "Could not save changes. Check the Firebase rules and try again.", true);
+  } finally {
+    setBusy(form, false);
+  }
 }
 
 async function deleteBirthdayMessage(item) {
@@ -808,10 +848,6 @@ async function deleteBirthdayMessage(item) {
     context.outgoingMessages = context.outgoingMessages.filter((message) => message.type !== item.type || message.unlockDate !== item.unlockDate);
     renderSavedBirthdayMessages();
     scheduleSavedMessageRefresh();
-    const form = document.getElementById("birthdayMessageForm");
-    if (form.dataset.editingType === item.type && form.dataset.editingDate === item.unlockDate) {
-      resetBirthdayMessageForm();
-    }
     setMessage(document.getElementById("birthdayMessageSaveMessage"), "Scheduled message deleted.");
   } catch (error) {
     console.error("Could not delete scheduled message", error);
@@ -825,7 +861,11 @@ function setupSavedBirthdayMessageActions(event) {
   const [type, date] = (button.dataset.messageKey || "").split(":");
   const item = context.outgoingMessages.find((message) => message.type === type && message.unlockDate === date);
   if (!item) return;
-  if (button.dataset.action === "edit") editBirthdayMessage(item);
+  if (button.dataset.action === "toggle-editor") {
+    const editor = button.closest(".birthday-message-card")?.querySelector(".message-inline-editor");
+    const isOpen = editor?.classList.toggle("hidden") === false;
+    button.setAttribute("aria-expanded", String(isOpen));
+  }
   if (button.dataset.action === "delete") deleteBirthdayMessage(item);
 }
 
@@ -975,53 +1015,132 @@ function setupAnniversaryPage() {
 
 function renderPhotoManager() {
   const grid = document.getElementById("photoManagerGrid");
-  if (!grid) return;
-  grid.innerHTML = "";
+  if (grid) {
+    grid.replaceChildren();
+    if (!context.memories.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No photos yet. Add one above, or upload the photos already in your project from your phone or computer.";
+      grid.appendChild(empty);
+    } else {
+      context.memories.forEach((memory) => grid.appendChild(makePhotoCard(memory, { manager: true })));
+    }
+  }
+  renderPhotoChoices("featured");
+  renderPhotoChoices("puzzle");
+}
+
+function refreshGlobalPhotoSelections() {
+  if (!context) return;
+  window.coupleGalleryImages = context.memories.map((item) => item.thumbnailData);
+  const selectedPuzzleMemories = (context.coupleSettings.puzzlePhotoIds || [])
+    .map((id) => context.memories.find((memory) => memory.id === id))
+    .filter(Boolean);
+  const puzzleMemories = selectedPuzzleMemories.length ? selectedPuzzleMemories : context.memories;
+  window.couplePuzzleImages = puzzleMemories.map((item) => item.thumbnailData);
+  window.dispatchEvent(new Event("couple-photo-settings-updated"));
+}
+
+function renderPhotoChoices(type) {
+  const containerId = type === "puzzle" ? "puzzlePhotoChoices" : "featuredPhotoChoices";
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.replaceChildren();
   if (!context.memories.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "No photos yet. Add one above, or upload the photos already in your project from your phone or computer.";
-    grid.appendChild(empty);
-    return;
-  }
-  context.memories.forEach((memory) => grid.appendChild(makePhotoCard(memory, { manager: true })));
-}
-
-async function toggleFeaturedPhoto(id) {
-  const current = [...(context.profile.featuredPhotoIds || [])];
-  const index = current.indexOf(id);
-  if (index >= 0) current.splice(index, 1);
-  else if (current.length < featuredPhotoLimit) current.push(id);
-  else {
-    window.alert("You can feature up to three photos. Remove one first, then choose another.");
+    empty.textContent = "Upload a photo first to add it here.";
+    container.appendChild(empty);
     return;
   }
 
+  const settingName = type === "puzzle" ? "puzzlePhotoIds" : "featuredPhotoIds";
+  const selectedIds = context.coupleSettings[settingName] || [];
+  context.memories.forEach((memory, index) => {
+    const label = document.createElement("label");
+    label.className = "photo-choice-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedIds.includes(memory.id);
+    checkbox.setAttribute("aria-label", `Select photo ${index + 1} for ${type === "puzzle" ? "the puzzle" : "featured photos"}`);
+    checkbox.addEventListener("change", () => updateSharedPhotoSelection(type, memory.id, checkbox.checked));
+    const image = document.createElement("img");
+    image.src = memory.thumbnailData;
+    image.alt = "";
+    image.loading = "lazy";
+    const number = document.createElement("span");
+    number.textContent = `Photo ${index + 1}`;
+    label.append(checkbox, image, number);
+    container.appendChild(label);
+  });
+}
+
+async function updateSharedPhotoSelection(type, photoId, selected) {
+  const settingName = type === "puzzle" ? "puzzlePhotoIds" : "featuredPhotoIds";
+  const previousIds = [...(context.coupleSettings[settingName] || [])];
+  const nextIds = selected
+    ? [...new Set([...previousIds, photoId])]
+    : previousIds.filter((id) => id !== photoId);
+  if (type === "featured" && nextIds.length > featuredPhotoLimit) {
+    setMessage(document.getElementById("featuredPhotoChoiceMessage"), "Choose up to three featured photos.", true);
+    renderPhotoChoices(type);
+    return;
+  }
+
+  context.coupleSettings[settingName] = nextIds;
+  refreshGlobalPhotoSelections();
+  renderHomeFeatured();
+  renderPhotoChoices(type);
+  const statusId = type === "puzzle" ? "puzzlePhotoChoiceMessage" : "featuredPhotoChoiceMessage";
+  const status = document.getElementById(statusId);
+  setMessage(status, "Syncing this selection to both profiles…");
   try {
-    context.profile.featuredPhotoIds = current;
-    await update(ref(db, `coupleProfiles/${context.user.uid}`), { featuredPhotoIds: current, updatedAt: Date.now() });
-    renderPhotoManager();
-    renderHomeFeatured();
+    await update(ref(db, `coupleSettings/${context.coupleSettingsUid}`), {
+      featuredPhotoIds: context.coupleSettings.featuredPhotoIds || [],
+      puzzlePhotoIds: context.coupleSettings.puzzlePhotoIds || [],
+      updatedBy: context.user.uid,
+      updatedAt: Date.now()
+    });
+    setMessage(status, "Saved for both profiles.");
   } catch (error) {
-    console.error("Could not update featured photos", error);
-    window.alert("Could not update your featured photos. Try again.");
+    console.error("Could not sync shared photo choices", error);
+    context.coupleSettings[settingName] = previousIds;
+    refreshGlobalPhotoSelections();
+    renderHomeFeatured();
+    renderPhotoChoices(type);
+    setMessage(status, "Could not sync. Publish the current database.rules.json rules and try again.", true);
   }
 }
 
-async function editMemoryCaption(memory) {
-  const updatedTitle = window.prompt("Edit this photo's caption", memory.title || "");
-  if (updatedTitle === null) return;
-  const title = updatedTitle.trim().slice(0, 80) || "A favorite moment";
-  try {
-    await update(ref(db, `memories/${memory.id}`), { title });
-    memory.title = title;
-    renderPhotoManager();
-    renderGallery();
-    renderHomeFeatured();
-  } catch (error) {
-    console.error("Could not update photo caption", error);
-    window.alert("Could not update that caption. Check the database rules and try again.");
-  }
+function setupPhotoPickerButtons() {
+  ["featured", "puzzle"].forEach((type) => {
+    const button = document.getElementById(`${type}PhotoPickerToggle`);
+    const panel = document.getElementById(`${type}PhotoPickerPanel`);
+    if (!button || !panel) return;
+    button.addEventListener("click", () => {
+      const open = panel.classList.toggle("hidden") === false;
+      button.setAttribute("aria-expanded", String(open));
+    });
+  });
+}
+
+function watchSharedPhotoSettings() {
+  if (!context?.photoSettingsLoaded || sharedPhotoSettingsUnsubscribe) return;
+  sharedPhotoSettingsUnsubscribe = onValue(
+    ref(db, `coupleSettings/${context.coupleSettingsUid}`),
+    (snapshot) => {
+      if (!snapshot.exists()) return;
+      const settings = snapshot.val();
+      context.coupleSettings = {
+        featuredPhotoIds: normalizeIdList(settings.featuredPhotoIds),
+        puzzlePhotoIds: normalizeIdList(settings.puzzlePhotoIds)
+      };
+      refreshGlobalPhotoSelections();
+      renderHomeFeatured();
+      renderPhotoManager();
+    },
+    (error) => console.warn("Shared photo preferences are unavailable; publish the current database rules to sync selections.", error)
+  );
 }
 
 async function deleteMemory(id) {
@@ -1032,11 +1151,23 @@ async function deleteMemory(id) {
       remove(ref(db, `memoryImages/${id}`))
     ]);
     context.memories = context.memories.filter((memory) => memory.id !== id);
-    context.profile.featuredPhotoIds = (context.profile.featuredPhotoIds || []).filter((photoId) => photoId !== id);
-    await update(ref(db, `coupleProfiles/${context.user.uid}`), { featuredPhotoIds: context.profile.featuredPhotoIds });
+    context.coupleSettings.featuredPhotoIds = (context.coupleSettings.featuredPhotoIds || []).filter((photoId) => photoId !== id);
+    context.coupleSettings.puzzlePhotoIds = (context.coupleSettings.puzzlePhotoIds || []).filter((photoId) => photoId !== id);
+    refreshGlobalPhotoSelections();
     renderPhotoManager();
     renderGallery();
     renderHomeFeatured();
+    try {
+      await update(ref(db, `coupleSettings/${context.coupleSettingsUid}`), {
+        featuredPhotoIds: context.coupleSettings.featuredPhotoIds,
+        puzzlePhotoIds: context.coupleSettings.puzzlePhotoIds,
+        updatedBy: context.user.uid,
+        updatedAt: Date.now()
+      });
+    } catch (error) {
+      console.error("Photo removed but shared selections could not be synced", error);
+      window.alert("Photo removed. Publish the current database rules so its old selections are cleared for both profiles.");
+    }
   } catch (error) {
     console.error("Could not remove photo", error);
     window.alert("Could not remove that photo. Check the database rules and try again.");
@@ -1118,7 +1249,7 @@ function setupPhotoUpload() {
       const photo = await compressPhoto(file);
       const memoryRef = push(ref(db, "memories"));
       const id = memoryRef.key;
-      const title = document.getElementById("photoTitleInput")?.value.trim() || "A favorite moment";
+      const title = "A favorite moment";
       const createdAt = Date.now();
       await set(memoryRef, {
         ownerUid: context.user.uid,
@@ -1139,6 +1270,7 @@ function setupPhotoUpload() {
       }
 
       context.memories.unshift({ id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt });
+      refreshGlobalPhotoSelections();
       renderPhotoManager();
       renderGallery();
       setMessage(message, "Photo added to your shared memories.");
@@ -1155,11 +1287,8 @@ function setupPhotoUpload() {
 function setupProfileForms() {
   document.getElementById("birthdayMessageForm")?.addEventListener("submit", saveBirthdayMessage);
   document.getElementById("birthdayMessageTypeInput")?.addEventListener("change", updateMessageSchedulePreview);
-  document.getElementById("birthdayMessageCancelEdit")?.addEventListener("click", () => {
-    resetBirthdayMessageForm();
-    setMessage(document.getElementById("birthdayMessageSaveMessage"), "Edit cancelled.");
-  });
   document.getElementById("savedBirthdayMessageList")?.addEventListener("click", setupSavedBirthdayMessageActions);
+  setupPhotoPickerButtons();
   setupPhotoUpload();
   fillSettings();
   migratePendingLegacyMessages().catch((error) => {
@@ -1178,6 +1307,7 @@ async function initializeProtectedPage(user) {
 
   renderGallery();
   renderHomeFeatured();
+  watchSharedPhotoSettings();
   updateHomeBirthdayCountdown();
   if (document.getElementById("homeBirthdayCount")) setInterval(updateHomeBirthdayCountdown, 1000);
   if (document.getElementById("birthdayMessageShelf")) {

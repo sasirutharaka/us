@@ -7,7 +7,7 @@ A private, phone-first site for two linked accounts. Each person has a birthday 
 The site already contains the public web configuration for Firebase project `babe-212c0`. Keep that web config in the site; it identifies the project and is protected by Firebase Authentication and the database rules below.
 
 1. In Firebase Console, open **Authentication → Sign-in method** and enable **Email/Password**. Under **Authentication → Settings → Authorized domains**, make sure `sasirutharaka.github.io` and `localhost` are listed.
-2. In **Realtime Database → Rules**, replace the rules with the contents of [`database.rules.json`](database.rules.json) and publish them. The rules allow only the two linked accounts to use the private site data, keep each scheduled wish hidden from its recipient until its unlock time, and stop changes after that time.
+2. In **Realtime Database → Rules**, replace the rules with the contents of [`database.rules.json`](database.rules.json) and publish them. The rules allow only the two linked accounts to use the private site data, keep each scheduled wish hidden from its recipient until its unlock time, stop changes after that time, and let both accounts sync shared photo choices.
 3. Create the two accounts under **Authentication → Users → Add user**. The site is sign-in only; it has no public account-creation form. Use each account's email address and password to sign in.
 4. In **Authentication → Users**, copy the User UID for each account. In **Realtime Database → Data**, add this structure, replacing the two UID placeholders:
 
@@ -40,7 +40,7 @@ The site already contains the public web configuration for Firebase project `bab
    }
    ```
 
-5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for birthday countdowns and automatically schedules the next birthday message. Anniversary dates follow March 1, 2025. All scheduled messages unlock at 12:00 AM Sri Lanka time. Sign in to write, edit, or delete upcoming messages, add photos, and choose up to three favorites for your home page.
+5. In **Realtime Database → Data**, set each `coupleProfiles/<UID>/birthday` value to that person's birthday in `YYYY-MM-DD` format. The site uses these private profile dates for birthday countdowns and automatically schedules the next birthday message. Anniversary dates follow March 1, 2025. All scheduled messages unlock at 12:00 AM Sri Lanka time. Sign in to write, edit, or delete upcoming messages, add photos, choose up to three featured photos for both home pages, and choose which photos appear in both puzzle games.
 
 ## Account management
 

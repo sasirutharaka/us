@@ -66,7 +66,6 @@
           <textarea id="birthdayMessageBodyInput" name="body" rows="6" maxlength="3000" required placeholder="Write something only they would love to read..."></textarea>
           <div class="birthday-message-form-actions">
             <button id="birthdayMessageSubmit" class="btn btn-primary" type="submit">Save message</button>
-            <button id="birthdayMessageCancelEdit" class="btn btn-secondary hidden" type="button">Cancel edit</button>
           </div>
           <p id="birthdayMessageSaveMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
@@ -86,7 +85,7 @@
       <div class="section-heading">
         <p class="eyebrow">Shared memories</p>
         <h2>Add a new photo</h2>
-        <p class="section-text">Photos are resized for phones before upload. Both profiles can see the shared gallery; you can feature up to three photos on your own home page.</p>
+        <p class="section-text">Photos are resized for phones before upload and shared with both accounts.</p>
       </div>
       <article class="card upload-card">
         <form id="photoUploadForm" class="photo-upload-form">
@@ -96,8 +95,6 @@
             <small>Most phone photos · up to 12 MB</small>
           </label>
           <input id="photoFileInput" class="visually-hidden-input" type="file" accept="image/*" required />
-          <label for="photoTitleInput">Caption <span class="field-hint">(optional)</span></label>
-          <input id="photoTitleInput" maxlength="80" placeholder="A little note for this memory" />
           <button class="btn btn-primary" type="submit">Add to shared memories</button>
           <p id="photoUploadMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
@@ -106,8 +103,35 @@
 
     <section class="section">
       <div class="section-heading">
-        <p class="eyebrow">Your featured photos</p>
-        <h2>Choose what appears on your home page</h2>
+        <p class="eyebrow">Shared photo choices</p>
+        <h2>Choose photos for both of you</h2>
+        <p class="section-text">These choices sync between Sasiru and Menuri. Featured photos appear on both home pages; puzzle photos are used in both puzzle games.</p>
+      </div>
+      <div class="photo-choice-controls">
+        <article class="card photo-choice-card">
+          <button id="featuredPhotoPickerToggle" class="photo-picker-toggle" type="button" aria-expanded="false" aria-controls="featuredPhotoPickerPanel">
+            <span><strong>Choose featured photos</strong><small>Choose up to three for both home pages</small></span>
+            <span class="photo-picker-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div id="featuredPhotoPickerPanel" class="photo-choice-panel hidden">
+            <div id="featuredPhotoChoices" class="photo-choice-grid"></div>
+            <p id="featuredPhotoChoiceMessage" class="form-message" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+        <article class="card photo-choice-card">
+          <button id="puzzlePhotoPickerToggle" class="photo-picker-toggle" type="button" aria-expanded="false" aria-controls="puzzlePhotoPickerPanel">
+            <span><strong>Choose puzzle photos</strong><small>Choose the photos used in both puzzle games</small></span>
+            <span class="photo-picker-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div id="puzzlePhotoPickerPanel" class="photo-choice-panel hidden">
+            <div id="puzzlePhotoChoices" class="photo-choice-grid"></div>
+            <p id="puzzlePhotoChoiceMessage" class="form-message" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+      </div>
+
+      <div class="section-heading photo-manager-heading">
+        <h3>Shared photo library</h3>
       </div>
       <div id="photoManagerGrid" class="photo-manager-grid">
         <p class="empty-state">Your shared gallery is loading...</p>

@@ -134,7 +134,9 @@ const galleryImages = Array.isArray(window.coupleGalleryImages) && window.couple
   ? [...window.coupleGalleryImages]
   : [placeholderPhoto];
 
-const puzzleImages = [...galleryImages];
+let puzzleImages = Array.isArray(window.couplePuzzleImages) && window.couplePuzzleImages.length
+  ? [...window.couplePuzzleImages]
+  : [...galleryImages];
 const songTracks = [
   { title: "Sanda Renu Athi Raaka", file: new URL("./Sanda Renu Athi Raaka.mp3", import.meta.url).href },
   { title: "Api Aye Hamuwela", file: new URL("./Api Aye Hamuwela.mp3", import.meta.url).href },
@@ -159,6 +161,18 @@ let selectedHistoryDate = new Date();
 
 let touchStartX = 0;
 let touchEndX = 0;
+
+window.addEventListener("couple-photo-settings-updated", () => {
+  const updatedPhotos = Array.isArray(window.couplePuzzleImages) && window.couplePuzzleImages.length
+    ? [...window.couplePuzzleImages]
+    : [...galleryImages];
+  puzzleImages = updatedPhotos;
+  currentPuzzleImageIndex = getWrappedIndex(currentPuzzleImageIndex, puzzleImages.length);
+  if (puzzleBoard) {
+    updatePuzzlePhotoMeta();
+    initPuzzleShuffled();
+  }
+});
 
 /* =========================
    HELPERS

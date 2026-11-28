@@ -14,6 +14,12 @@
         ".write": "auth != null && auth.uid === $uid && root.child('coupleMembers').child(auth.uid).exists()"
       }
     },
+    "coupleSettings": {
+      "$ownerUid": {
+        ".read": "auth != null && root.child('coupleMembers').child($ownerUid).exists() && (auth.uid === $ownerUid || root.child('coupleMembers').child($ownerUid).child('partnerUid').val() === auth.uid)",
+        ".write": "auth != null && root.child('coupleMembers').child($ownerUid).exists() && (auth.uid === $ownerUid || root.child('coupleMembers').child($ownerUid).child('partnerUid').val() === auth.uid)"
+      }
+    },
     "birthdayMessages": {
       "$editorUid": {
         "$recipientUid": {
