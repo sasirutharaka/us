@@ -1098,7 +1098,10 @@ async function updateSharedPhotoSelection(type, photoId, selected) {
     refreshGlobalPhotoSelections();
     renderHomeFeatured();
     renderPhotoChoices(type);
-    setMessage(status, "Could not sync. Publish the current database.rules.json rules and try again.", true);
+    const reason = isPermissionDenied(error)
+      ? "Firebase rejected this write. Publish the coupleSettings rules from database.rules.json in Realtime Database → Rules, and confirm both coupleMembers entries link to each other."
+      : `Sync failed (${error?.code || error?.message || "unknown error"}). Check your connection and try again.`;
+    setMessage(status, reason, true);
   }
 }
 
@@ -1234,57 +1237,99 @@ async function compressPhoto(file) {
 
 function setupPhotoUpload() {
   const form = document.getElementById("photoUploadForm");
+  const fileInput = document.getElementById("photoFileInput");
+  const selectedFilesList = document.getElementById("photoSelectedFiles");
+  const renderSelectedFiles = () => {
+    if (!selectedFilesList) return;
+    selectedFilesList.replaceChildren();
+    const files = Array.from(fileInput?.files || []);
+    if (!files.length) {
+      const empty = document.createElement("span");
+      empty.className = "photo-selected-empty";
+      empty.textContent = "No photos selected";
+      selectedFilesList.appendChild(empty);
+      return;
+    }
+    files.forEach((file) => {
+      const name = document.createElement("span");
+      name.className = "photo-selected-name";
+      name.textContent = file.name;
+      selectedFilesList.appendChild(name);
+    });
+  };
+  fileInput?.addEventListener("change", renderSelectedFiles);
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = document.getElementById("photoUploadMessage");
-    const fileInput = document.getElementById("photoFileInput");
-    const file = fileInput?.files?.[0];
-    if (!file) {
-      setMessage(message, "Choose a photo first.", true);
+    const files = Array.from(fileInput?.files || []);
+    if (!files.length) {
+      setMessage(message, "Choose one or more photos first.", true);
       return;
     }
 
     setBusy(form, true);
-    setMessage(message, "Resizing your photo on this device…");
-    try {
-      const photo = await compressPhoto(file);
-      const memoryRef = push(ref(db, "memories"));
-      const id = memoryRef.key;
-      const title = "A favorite moment";
-      const createdAt = Date.now();
-      await set(memoryRef, {
-        ownerUid: context.user.uid,
-        partnerUid: context.member.partnerUid,
-        title,
-        thumbnailData: photo.thumbnailData,
-        createdAt
-      });
+    let uploadedCount = 0;
+    const failures = [];
+    for (const [index, file] of files.entries()) {
+      setMessage(message, `Preparing photo ${index + 1} of ${files.length}: ${file.name}`);
       try {
-        await set(ref(db, `memoryImages/${id}`), {
+        const photo = await compressPhoto(file);
+        const memoryRef = push(ref(db, "memories"));
+        const id = memoryRef.key;
+        const title = "A favorite moment";
+        const createdAt = Date.now();
+        await set(memoryRef, {
           ownerUid: context.user.uid,
           partnerUid: context.member.partnerUid,
-          imageData: photo.imageData
+          title,
+          thumbnailData: photo.thumbnailData,
+          createdAt
         });
-      } catch (error) {
-        await remove(memoryRef);
-        throw error;
-      }
 
-      const uploadedMemory = { id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt };
-      const existingMemoryIndex = context.memories.findIndex((memory) => memory.id === id);
-      if (existingMemoryIndex >= 0) context.memories[existingMemoryIndex] = uploadedMemory;
-      else context.memories.unshift(uploadedMemory);
-      refreshGlobalPhotoSelections();
-      renderPhotoManager();
-      renderGallery();
-      setMessage(message, "Photo added to your shared memories.");
-      form.reset();
-    } catch (error) {
-      console.error("Could not add photo", error);
-      setMessage(message, error?.message || "Could not add that photo. Check your database rules and try again.", true);
-    } finally {
-      setBusy(form, false);
+        try {
+          await set(ref(db, `memoryImages/${id}`), {
+            ownerUid: context.user.uid,
+            partnerUid: context.member.partnerUid,
+            imageData: photo.imageData
+          });
+        } catch (error) {
+          await remove(memoryRef);
+          throw error;
+        }
+
+        const uploadedMemory = { id, ownerUid: context.user.uid, partnerUid: context.member.partnerUid, title, thumbnailData: photo.thumbnailData, createdAt };
+        const existingMemoryIndex = context.memories.findIndex((memory) => memory.id === id);
+        if (existingMemoryIndex >= 0) context.memories[existingMemoryIndex] = uploadedMemory;
+        else context.memories.unshift(uploadedMemory);
+        refreshGlobalPhotoSelections();
+        renderPhotoManager();
+        renderGallery();
+        uploadedCount += 1;
+      } catch (error) {
+        console.error(`Could not add ${file.name}`, error);
+        failures.push({ fileName: file.name, error });
+      }
     }
+
+    if (uploadedCount > 0) {
+      form.reset();
+      renderSelectedFiles();
+    }
+    setBusy(form, false);
+
+    if (!failures.length) {
+      setMessage(message, `${uploadedCount} ${uploadedCount === 1 ? "photo" : "photos"} added to your shared memories.`);
+      return;
+    }
+
+    const firstFailure = failures[0];
+    const reason = isPermissionDenied(firstFailure.error)
+      ? "Firebase denied the save. Publish the current database.rules.json in Realtime Database → Rules, then try again."
+      : (firstFailure.error?.message || "Check the database rules and try again.");
+    const result = uploadedCount
+      ? `Added ${uploadedCount} of ${files.length}. `
+      : "No photos were added. ";
+    setMessage(message, `${result}Could not add ${failures.map((failure) => failure.fileName).join(", ")}. ${reason}`, true);
   });
 }
 

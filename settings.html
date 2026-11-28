@@ -84,18 +84,21 @@
     <section class="section">
       <div class="section-heading">
         <p class="eyebrow">Shared memories</p>
-        <h2>Add a new photo</h2>
-        <p class="section-text">Photos are resized for phones before upload and shared with both accounts.</p>
+        <h2>Add photos</h2>
+        <p class="section-text">Choose one or more photos. They are resized on your phone and shared with both accounts.</p>
       </div>
       <article class="card upload-card">
         <form id="photoUploadForm" class="photo-upload-form">
           <label class="upload-picker" for="photoFileInput">
             <span class="upload-icon" aria-hidden="true">＋</span>
-            <span>Choose a photo</span>
-            <small>Most phone photos · up to 12 MB</small>
+            <span>Choose photos</span>
+            <span id="photoSelectedFiles" class="photo-selected-files" aria-live="polite">
+              <span class="photo-selected-empty">No photos selected</span>
+            </span>
+            <small>Select multiple photos · up to 12 MB each</small>
           </label>
-          <input id="photoFileInput" class="visually-hidden-input" type="file" accept="image/*" required />
-          <button class="btn btn-primary" type="submit">Add to shared memories</button>
+          <input id="photoFileInput" class="visually-hidden-input" type="file" accept="image/*" multiple />
+          <button class="btn btn-primary" type="submit">Add selected photos</button>
           <p id="photoUploadMessage" class="form-message" role="status" aria-live="polite"></p>
         </form>
       </article>
