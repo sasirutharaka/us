@@ -1252,19 +1252,15 @@ function setupPhotoUpload() {
       return;
     }
     const count = queuedPhotoFiles.length;
-    const firstLine = document.createElement("span");
-    firstLine.className = "photo-selected-line";
     const countLabel = document.createElement("strong");
     countLabel.className = "photo-selected-count";
     countLabel.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected:`;
-    firstLine.append(countLabel, document.createTextNode(` ${queuedPhotoFiles[0].name}${count > 1 ? "," : ""}`));
-    selectedFilesList.appendChild(firstLine);
+    selectedFilesList.appendChild(countLabel);
 
-    queuedPhotoFiles.slice(1).forEach((file, index) => {
+    queuedPhotoFiles.forEach((file) => {
       const name = document.createElement("span");
       name.className = "photo-selected-name";
-      const isLast = index === queuedPhotoFiles.length - 2;
-      name.textContent = `${file.name}${isLast ? "" : ","}`;
+      name.textContent = file.name;
       selectedFilesList.appendChild(name);
     });
   };
