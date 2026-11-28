@@ -1239,29 +1239,41 @@ function setupPhotoUpload() {
   const form = document.getElementById("photoUploadForm");
   const fileInput = document.getElementById("photoFileInput");
   const selectedFilesList = document.getElementById("photoSelectedFiles");
+  let queuedPhotoFiles = [];
+  const getFileKey = (file) => `${file.name}:${file.size}:${file.lastModified}`;
   const renderSelectedFiles = () => {
     if (!selectedFilesList) return;
     selectedFilesList.replaceChildren();
-    const files = Array.from(fileInput?.files || []);
-    if (!files.length) {
+    if (!queuedPhotoFiles.length) {
       const empty = document.createElement("span");
       empty.className = "photo-selected-empty";
       empty.textContent = "No photos selected";
       selectedFilesList.appendChild(empty);
       return;
     }
-    files.forEach((file) => {
-      const name = document.createElement("span");
-      name.className = "photo-selected-name";
-      name.textContent = file.name;
-      selectedFilesList.appendChild(name);
-    });
+    const names = document.createElement("span");
+    names.className = "photo-selected-name";
+    const count = queuedPhotoFiles.length;
+    names.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected: ${queuedPhotoFiles.map((file) => file.name).join(", ")}`;
+    selectedFilesList.appendChild(names);
   };
-  fileInput?.addEventListener("change", renderSelectedFiles);
+  fileInput?.addEventListener("change", () => {
+    const existingKeys = new Set(queuedPhotoFiles.map(getFileKey));
+    Array.from(fileInput.files || []).forEach((file) => {
+      const key = getFileKey(file);
+      if (!existingKeys.has(key)) {
+        queuedPhotoFiles.push(file);
+        existingKeys.add(key);
+      }
+    });
+    // Keep queued files across picker openings so users can add more photos in another pass.
+    fileInput.value = "";
+    renderSelectedFiles();
+  });
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = document.getElementById("photoUploadMessage");
-    const files = Array.from(fileInput?.files || []);
+    const files = [...queuedPhotoFiles];
     if (!files.length) {
       setMessage(message, "Choose one or more photos first.", true);
       return;
@@ -1270,6 +1282,7 @@ function setupPhotoUpload() {
     setBusy(form, true);
     let uploadedCount = 0;
     const failures = [];
+    const uploadedFiles = new Set();
     for (const [index, file] of files.entries()) {
       setMessage(message, `Preparing photo ${index + 1} of ${files.length}: ${file.name}`);
       try {
@@ -1305,16 +1318,15 @@ function setupPhotoUpload() {
         renderPhotoManager();
         renderGallery();
         uploadedCount += 1;
+        uploadedFiles.add(file);
       } catch (error) {
         console.error(`Could not add ${file.name}`, error);
         failures.push({ fileName: file.name, error });
       }
     }
 
-    if (uploadedCount > 0) {
-      form.reset();
-      renderSelectedFiles();
-    }
+    if (uploadedFiles.size) queuedPhotoFiles = queuedPhotoFiles.filter((file) => !uploadedFiles.has(file));
+    renderSelectedFiles();
     setBusy(form, false);
 
     if (!failures.length) {
