@@ -99,7 +99,7 @@ async function routeSignedInUser(user, messageElement = loginMessage) {
     return true;
   } catch (error) {
     console.error("Could not check profile access", error);
-    setMessage(messageElement, "Could not check your account. Try again when your connection is stable.", true);
+    setMessage(messageElement, "Could not read your linked profile from Firebase. Check the Realtime Database rules and connection, then try again.", true);
     return false;
   }
 }
@@ -108,6 +108,8 @@ function setupLoginPage() {
   const reason = new URLSearchParams(window.location.search).get("reason");
   if (reason === "not-linked") {
     setMessage(loginMessage, "This account is not linked to either profile yet. Finish the account setup in README.md.", true);
+  } else if (reason === "database-error") {
+    setMessage(loginMessage, "Your account signed in, but Firebase blocked a profile-data read. Publish the current database.rules.json rules in Realtime Database, then sign in again.", true);
   }
 
   loginForm?.addEventListener("submit", async (event) => {
@@ -166,6 +168,15 @@ async function readProfile(uid, displayName, createIfMissing = true) {
   if (!createIfMissing) return emptyProfile;
   await set(profileRef, emptyProfile);
   return emptyProfile;
+}
+
+async function readOptionalValue(databaseRef) {
+  try {
+    return await get(databaseRef);
+  } catch (error) {
+    if (isPermissionDenied(error)) return null;
+    throw error;
+  }
 }
 
 async function readUnlockedMilestoneMessages(collection, editorUid, recipientUid, type, birthday) {
@@ -238,7 +249,7 @@ async function loadContext(user) {
     needsAnniversaryMessages
       ? readUnlockedMilestoneMessages("anniversaryMessages", member.partnerUid, user.uid, "anniversary")
       : Promise.resolve([]),
-    needsOutgoingMessages ? get(ref(db, `anniversaryMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
+    needsOutgoingMessages ? readOptionalValue(ref(db, `anniversaryMessages/${user.uid}/${member.partnerUid}`)) : Promise.resolve(null),
     needsMemories ? get(ref(db, "memories")) : Promise.resolve(null)
   ]);
 
@@ -641,7 +652,7 @@ async function saveBirthdayMessage(event) {
     setMessage(message, `Saved for ${schedule.label}. It will unlock at 12:00 AM Sri Lanka time.`);
   } catch (error) {
     console.error("Could not save birthday message", error);
-    setMessage(message, "Could not save that message. Check the database setup and try again.", true);
+    setMessage(message, "Could not save that message. Publish the current database.rules.json rules in Firebase and try again.", true);
   } finally {
     setBusy(form, false);
     if (form.dataset.editingDate) document.getElementById("birthdayMessageTypeInput").disabled = true;
@@ -651,11 +662,11 @@ async function saveBirthdayMessage(event) {
 async function refreshOutgoingMessages() {
   const [birthdaySnapshot, anniversarySnapshot] = await Promise.all([
     get(ref(db, `birthdayMessages/${context.user.uid}/${context.member.partnerUid}`)),
-    get(ref(db, `anniversaryMessages/${context.user.uid}/${context.member.partnerUid}`))
+    readOptionalValue(ref(db, `anniversaryMessages/${context.user.uid}/${context.member.partnerUid}`))
   ]);
   context.outgoingMessages = [
     ...normalizeMessages(birthdaySnapshot.val(), "birthday"),
-    ...normalizeMessages(anniversarySnapshot.val(), "anniversary")
+    ...normalizeMessages(anniversarySnapshot?.val(), "anniversary")
   ];
 }
 
@@ -1208,7 +1219,7 @@ if (loginForm) {
     initializeProtectedPage(user).catch(async (error) => {
       console.error("Could not load profile data", error);
       await signOut(auth);
-      window.location.replace("login.html?reason=not-linked");
+      window.location.replace("login.html?reason=database-error");
     });
   });
 }
