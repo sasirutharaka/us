@@ -594,7 +594,10 @@ function ensureMemoryLightbox() {
   modal.innerHTML = `
     <div class="modal-content memory-lightbox-content" role="dialog" aria-modal="true" aria-label="Shared photo">
       <button class="close-btn" type="button" aria-label="Close photo">&#10005;</button>
+      <button class="memory-lightbox-nav memory-lightbox-prev" type="button" aria-label="Previous photo">&#10094;</button>
       <img class="memory-lightbox-image" alt="Shared couple memory" />
+      <button class="memory-lightbox-nav memory-lightbox-next" type="button" aria-label="Next photo">&#10095;</button>
+      <p class="memory-lightbox-counter" aria-live="polite"></p>
     </div>
   `;
   document.body.appendChild(modal);
@@ -605,29 +608,65 @@ function ensureMemoryLightbox() {
     document.body.classList.remove("memory-modal-open");
   };
   modal.querySelector(".close-btn").addEventListener("click", close);
+  modal.querySelector(".memory-lightbox-prev").addEventListener("click", () => moveMemoryLightbox(-1));
+  modal.querySelector(".memory-lightbox-next").addEventListener("click", () => moveMemoryLightbox(1));
   modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  document.addEventListener("keydown", (event) => {
+    if (modal.classList.contains("hidden")) return;
+    if (event.key === "Escape") {
+      close();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      moveMemoryLightbox(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      moveMemoryLightbox(1);
+    }
+  });
   return modal;
 }
 
-async function openMemory(memory) {
-  const modal = ensureMemoryLightbox();
+function renderMemoryLightboxItem(index, modal = ensureMemoryLightbox()) {
+  if (!context?.memories?.length) return;
+  const itemIndex = ((index % context.memories.length) + context.memories.length) % context.memories.length;
+  const memory = context.memories[itemIndex];
   const image = modal.querySelector(".memory-lightbox-image");
   modal.dataset.currentMemoryId = memory.id;
+  modal.dataset.currentMemoryIndex = String(itemIndex);
   image.src = memory.thumbnailData;
+  image.alt = memory.title ? `Memory: ${memory.title}` : "Shared couple memory";
+  modal.querySelector(".memory-lightbox-counter").textContent = `${itemIndex + 1} / ${context.memories.length}`;
+  modal.querySelectorAll(".memory-lightbox-nav").forEach((button) => {
+    button.hidden = context.memories.length < 2;
+  });
+
+  get(ref(db, `memoryImages/${memory.id}`))
+    .then((imageSnapshot) => {
+      const imageRecord = imageSnapshot.val();
+      if (imageRecord?.imageData && modal.dataset.currentMemoryId === memory.id && !modal.classList.contains("hidden")) {
+        image.src = imageRecord.imageData;
+      }
+    })
+    .catch((error) => {
+      console.error("Could not load the full-size photo", error);
+    });
+}
+
+function moveMemoryLightbox(direction) {
+  const modal = document.getElementById("memoryLightbox");
+  if (!modal || modal.classList.contains("hidden") || !context?.memories?.length) return;
+  const currentIndex = Number(modal.dataset.currentMemoryIndex || 0);
+  renderMemoryLightboxItem(currentIndex + direction, modal);
+}
+
+function openMemory(memory) {
+  const memoryIndex = context?.memories?.findIndex((item) => item.id === memory.id) ?? -1;
+  if (memoryIndex < 0) return;
+  const modal = ensureMemoryLightbox();
   modal.classList.remove("hidden");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("memory-modal-open");
-
-  try {
-    const imageSnapshot = await get(ref(db, `memoryImages/${memory.id}`));
-    const imageRecord = imageSnapshot.val();
-    if (imageRecord?.imageData && modal.dataset.currentMemoryId === memory.id && !modal.classList.contains("hidden")) {
-      image.src = imageRecord.imageData;
-    }
-  } catch (error) {
-    console.error("Could not load the full-size photo", error);
-  }
+  renderMemoryLightboxItem(memoryIndex, modal);
 }
 
 async function saveBirthdayMessage(event) {
