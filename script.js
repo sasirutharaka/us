@@ -1251,15 +1251,20 @@ function setupPhotoUpload() {
       selectedFilesList.appendChild(empty);
       return;
     }
-    const names = document.createElement("span");
-    names.className = "photo-selected-count";
     const count = queuedPhotoFiles.length;
-    names.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected`;
-    selectedFilesList.appendChild(names);
-    queuedPhotoFiles.forEach((file) => {
+    const firstLine = document.createElement("span");
+    firstLine.className = "photo-selected-line";
+    const countLabel = document.createElement("strong");
+    countLabel.className = "photo-selected-count";
+    countLabel.textContent = `${count} ${count === 1 ? "photo" : "photos"} selected:`;
+    firstLine.append(countLabel, document.createTextNode(` ${queuedPhotoFiles[0].name}${count > 1 ? "," : ""}`));
+    selectedFilesList.appendChild(firstLine);
+
+    queuedPhotoFiles.slice(1).forEach((file, index) => {
       const name = document.createElement("span");
       name.className = "photo-selected-name";
-      name.textContent = file.name;
+      const isLast = index === queuedPhotoFiles.length - 2;
+      name.textContent = `${file.name}${isLast ? "" : ","}`;
       selectedFilesList.appendChild(name);
     });
   };

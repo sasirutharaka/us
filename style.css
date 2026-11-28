@@ -2189,8 +2189,10 @@ body.history-modal-open #historyModal {
   text-align: left;
 }
 
-.photo-selected-count,
+.photo-selected-line,
+.photo-selected-name,
 .photo-selected-empty {
+  display: block;
   overflow-wrap: anywhere;
   color: var(--text-soft);
   font-size: 0.82rem;
@@ -2198,20 +2200,13 @@ body.history-modal-open #historyModal {
 }
 
 .photo-selected-count {
+  display: inline;
   color: var(--accent-strong);
   font-weight: 800;
 }
 
 .photo-selected-name {
-  display: block;
-  border: 1px solid rgba(104, 64, 88, 0.12);
-  border-radius: 0.65rem;
-  padding: 0.35rem 0.65rem;
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--text-soft);
-  font-size: 0.82rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
+  padding-left: 0.4rem;
 }
 
 .photo-upload-form > .btn {
