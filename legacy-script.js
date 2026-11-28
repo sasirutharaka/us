@@ -711,31 +711,18 @@ function createHistoryEntry(item) {
   return entry;
 }
 
-function renderHistoryCalendarDay(date, parent, allowOpenWeek = false) {
+function renderHistoryCalendarDay(date, parent) {
   const today = startOfDay(new Date());
   const isFuture = startOfDay(date) > today;
   const card = document.createElement("article");
   card.className = "history-month-day";
 
-  const dateHeading = allowOpenWeek ? document.createElement("button") : document.createElement("div");
-  if (allowOpenWeek) {
-    dateHeading.type = "button";
-    dateHeading.className = "history-month-date";
-    dateHeading.dataset.historyDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    dateHeading.disabled = isFuture;
-  } else {
-    dateHeading.className = "history-month-date history-week-date";
-  }
+  const dateHeading = document.createElement("div");
+  dateHeading.className = "history-month-date history-week-date";
 
   const dateText = document.createElement("span");
   dateText.textContent = date.toLocaleDateString("en-LK", { weekday: "long", month: "long", day: "numeric" });
   dateHeading.appendChild(dateText);
-  if (allowOpenWeek) {
-    const openText = document.createElement("span");
-    openText.className = "history-open-day-label";
-    openText.textContent = isFuture ? "Upcoming" : "View week →";
-    dateHeading.appendChild(openText);
-  }
   card.appendChild(dateHeading);
 
   const actions = allHistoryItems
@@ -787,7 +774,7 @@ function renderHistoryMonthView() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(year, month, day);
-    renderHistoryCalendarDay(date, historyMonthList, true);
+    renderHistoryCalendarDay(date, historyMonthList);
   }
 }
 
@@ -807,12 +794,6 @@ function setHistoryView(view) {
   } else {
     renderHistoryWeekView();
   }
-}
-
-function openHistoryDate(dateKey) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  selectedHistoryDate = startOfDay(new Date(year, month - 1, day));
-  setHistoryView("week");
 }
 
 function goToPreviousHistoryDate() {
@@ -1317,10 +1298,6 @@ function setupEventListeners() {
   historyMonthViewBtn?.addEventListener("click", () => setHistoryView("month"));
   historyYearSelect?.addEventListener("change", selectHistoryMonthOrYear);
   historyMonthSelect?.addEventListener("change", selectHistoryMonthOrYear);
-  historyMonthList?.addEventListener("click", (event) => {
-    const dateButton = event.target.closest("button[data-history-date]");
-    if (dateButton && !dateButton.disabled) openHistoryDate(dateButton.dataset.historyDate);
-  });
 
   if (hasElements(menuToggle, mobileNav)) {
     menuToggle.addEventListener("click", () => {

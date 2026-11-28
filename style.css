@@ -1059,10 +1059,8 @@ audio {
 .history-week-list {
   display: grid;
   gap: 0.65rem;
-  max-height: min(48vh, 28rem);
   margin-top: 0.85rem;
-  overflow: auto;
-  padding-right: 0.15rem;
+  overflow: visible;
 }
 
 .history-month-day {
@@ -1085,27 +1083,6 @@ audio {
   font: inherit;
   font-weight: 700;
   text-align: left;
-}
-
-.history-month-date:not(:disabled) {
-  cursor: pointer;
-}
-
-.history-month-date:not(:disabled):hover,
-.history-month-date:not(:disabled):focus-visible {
-  background: rgba(185, 75, 108, 0.08);
-}
-
-.history-month-date:disabled {
-  color: var(--text-soft);
-  opacity: 0.72;
-}
-
-.history-open-day-label {
-  flex: 0 0 auto;
-  color: var(--accent-strong);
-  font-size: 0.78rem;
-  font-weight: 700;
 }
 
 .history-month-entries {
@@ -1701,11 +1678,6 @@ body.history-modal-open #historyModal {
     gap: 0.6rem;
   }
 
-  .history-month-list,
-  .history-week-list {
-    max-height: 48vh;
-  }
-
   .history-month-date {
     align-items: flex-start;
     padding: 0.8rem;
@@ -2165,6 +2137,22 @@ body.history-modal-open #historyModal {
 
 .relationship-wish-link {
   justify-self: start;
+}
+
+.home-birthday-card {
+  display: grid;
+  gap: 0;
+}
+
+.home-birthday-card .count-grid {
+  margin-bottom: 0;
+}
+
+.home-birthday-link {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0;
+  border-radius: 0.95rem;
 }
 
 .anniversary-count-grid {
@@ -2732,7 +2720,27 @@ body.history-modal-open #historyModal {
   }
 
   .anniversary-count-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-birthday-card .four-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-birthday-card .count-box,
+  .anniversary-count-grid .count-box {
+    padding: 0.72rem 0.55rem;
+    border-radius: 0.9rem;
+  }
+
+  .home-birthday-card .count-box span,
+  .anniversary-count-grid .count-box span {
+    font-size: clamp(1.45rem, 7vw, 1.85rem);
+  }
+
+  .home-birthday-card .count-box small,
+  .anniversary-count-grid .count-box small {
+    font-size: 0.78rem;
   }
 
   .birthday-message-actions .btn {
