@@ -2576,9 +2576,13 @@ body.history-modal-open #historyModal {
 }
 
 @media (max-width: 700px) {
+  .settings-intro {
+    padding-bottom: 0.25rem;
+  }
+
   .settings-grid {
     grid-template-columns: 1fr;
-    padding-top: 0.75rem;
+    padding-top: 0.25rem;
   }
 
   .photo-upload-form {
